@@ -68,9 +68,9 @@ function buildCloudTexture(seed: number): THREE.CanvasTexture {
     ctx.translate(cx, cy);
     ctx.scale(1, ry / rx);
     const g = ctx.createRadialGradient(0, -rx * 0.22, 4, 0, 0, rx);
-    g.addColorStop(0, 'rgba(232, 234, 230, 0.34)');
-    g.addColorStop(0.55, 'rgba(188, 194, 196, 0.17)');
-    g.addColorStop(1, 'rgba(148, 158, 164, 0)');
+    g.addColorStop(0, 'rgba(255, 253, 248, 0.56)');
+    g.addColorStop(0.55, 'rgba(232, 236, 240, 0.28)');
+    g.addColorStop(1, 'rgba(205, 214, 222, 0)');
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.arc(0, 0, rx, 0, Math.PI * 2);
@@ -202,18 +202,18 @@ export function Atmosphere() {
       };
     }
     return {
-      zenith: PALETTE.skyZenith,
-      mid: PALETTE.skyMid,
-      horizon: PALETTE.skyHorizon,
-      sun: PALETTE.sunColor,
-      fog: PALETTE.fogColor,
-      fogDensity: 0.00095,
-      hemiSky: '#CAD4DC',
-      hemiGround: '#524E46',
-      hemiInt: 1.08,
-      sunInt: 2.25,
-      fillCol: '#9BB2C8',
-      fillInt: 0.82,
+      zenith: '#3A628C',
+      mid: '#7C9EBC',
+      horizon: '#DCE2E0',
+      sun: '#FFF4DE',
+      fog: '#CDD5D6',
+      fogDensity: 0.00092,
+      hemiSky: '#C6D6E8',
+      hemiGround: '#6E6659',
+      hemiInt: 1.05,
+      sunInt: 2.9,
+      fillCol: '#9BB6D2',
+      fillInt: 0.72,
     };
   }, [mood]);
 
@@ -391,8 +391,8 @@ export function Atmosphere() {
         shadow-camera-right={80}
         shadow-camera-top={80}
         shadow-camera-bottom={-80}
-        shadow-bias={-0.0006}
-        shadow-normalBias={0.07}
+        shadow-bias={-0.0005}
+        shadow-normalBias={0.05}
       />
 
       {/* Fill light */}

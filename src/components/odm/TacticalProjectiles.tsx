@@ -58,6 +58,53 @@ function buildPlumeTexture(): THREE.CanvasTexture {
 }
 
 let nextProjId = 1;
+const _prevPos = new THREE.Vector3();
+
+function distPointToSegmentSq(
+  ax: number, ay: number, az: number,
+  bx: number, by: number, bz: number,
+  px: number, py: number, pz: number,
+): number {
+  const abx = bx - ax;
+  const aby = by - ay;
+  const abz = bz - az;
+  const abLenSq = abx * abx + aby * aby + abz * abz;
+  let t = 0;
+  if (abLenSq > 1e-6) {
+    t = ((px - ax) * abx + (py - ay) * aby + (pz - az) * abz) / abLenSq;
+    if (t < 0) t = 0;
+    else if (t > 1) t = 1;
+  }
+  const cx = ax + abx * t - px;
+  const cy = ay + aby * t - py;
+  const cz = az + abz * t - pz;
+  return cx * cx + cy * cy + cz * cz;
+}
+
+function hitsTitanSwept(
+  prev: THREE.Vector3,
+  cur: THREE.Vector3,
+  t: (typeof liveTitans)[number],
+  pad: number,
+): boolean {
+  // Check full vertical torso column (base to crown) so cannonballs NEVER pass cleanly through legs/body!
+  const minY = t.position.y - 1;
+  const maxY = t.position.y + t.height + 1;
+  const hitR = Math.max(t.radius * 1.45, 3.4) + pad;
+  const midY = Math.max(minY, Math.min(maxY, (prev.y + cur.y) * 0.5));
+  if (distPointToSegmentSq(prev.x, prev.y, prev.z, cur.x, cur.y, cur.z, t.position.x, midY, t.position.z) <= hitR * hitR) {
+    return true;
+  }
+  const napeR = t.napeRadius + pad;
+  if (distPointToSegmentSq(prev.x, prev.y, prev.z, cur.x, cur.y, cur.z, t.napeWorld.x, t.napeWorld.y, t.napeWorld.z) <= napeR * napeR) {
+    return true;
+  }
+  const torsoR = t.height * 0.28 + pad;
+  if (distPointToSegmentSq(prev.x, prev.y, prev.z, cur.x, cur.y, cur.z, t.torsoWorld.x, t.torsoWorld.y, t.torsoWorld.z) <= torsoR * torsoR) {
+    return true;
+  }
+  return false;
+}
 
 /**
  * Handles Signal Flares (G — soft feathered billowing smoke billboard Points!),
@@ -181,20 +228,20 @@ export function TacticalProjectiles() {
         continue;
       }
 
-      if (p.kind === 'cannon') p.vel.y -= 16 * dt;
+      _prevPos.copy(p.pos);
+      if (p.kind === 'cannon') p.vel.y -= 10.5 * dt;
       p.pos.addScaledVector(p.vel, dt);
       p.smokeAccum += dt;
-      if (p.smokeAccum >= 0.035) {
+      if (p.smokeAccum >= 0.03) {
         p.smokeAccum = 0;
-        triggerSteamBurst(p.pos, p.kind === 'cannon' ? 1.4 : 0.9, 1);
+        triggerSteamBurst(p.pos, p.kind === 'cannon' ? 1.8 : 1.0, 1);
       }
 
-      let exploded = p.pos.y <= 0.5;
+      let exploded = p.pos.y <= 0.6;
+      const hitPad = p.kind === 'cannon' ? 4.2 : 3.4;
       for (const t of liveTitans) {
         if (t.state === 'dead' || t.state === 'dying') continue;
-        const dNape = p.pos.distanceTo(t.napeWorld);
-        const dTorso = p.pos.distanceTo(t.torsoWorld);
-        if (dNape < t.napeRadius + 3.8 || dTorso < t.height * 0.28 + 3.0) {
+        if (hitsTitanSwept(_prevPos, p.pos, t, hitPad)) {
           exploded = true;
           break;
         }
@@ -203,38 +250,63 @@ export function TacticalProjectiles() {
       if (exploded) {
         soundEngine.playNapeKill();
         soundEngine.playGasBurst();
-        triggerSparkBurst(p.pos, new THREE.Vector3(0, 1, 0), p.kind === 'cannon' ? '#FFD08A' : '#FFAA48');
-        triggerSteamBurst(p.pos, p.kind === 'cannon' ? 6.0 : 4.5, 16);
-        playerRuntime.cameraShake = Math.max(playerRuntime.cameraShake, 1.15);
+        soundEngine.playTitanStep(1.0, 2.2);
+        triggerSparkBurst(p.pos, new THREE.Vector3(0, 1, 0), p.kind === 'cannon' ? '#FFAE42' : '#FFAA48');
+        triggerSteamBurst(p.pos, p.kind === 'cannon' ? 9.5 : 5.5, p.kind === 'cannon' ? 20 : 14);
+        playerRuntime.cameraShake = Math.max(playerRuntime.cameraShake, p.kind === 'cannon' ? 1.45 : 1.1);
 
-        const blastRadius = p.kind === 'cannon' ? 28 : 18 * loadoutSpec.spearDamageMult;
+        const blastRadius = p.kind === 'cannon' ? 36 : 20 * loadoutSpec.spearDamageMult;
+        let hitCount = 0;
+        let killCount = 0;
         for (const t of liveTitans) {
           if (t.state === 'dead' || t.state === 'dying') continue;
-          const dist = Math.min(p.pos.distanceTo(t.napeWorld), p.pos.distanceTo(t.torsoWorld));
-          if (dist <= (t.kind === 'colossal' ? blastRadius + 14 : blastRadius)) {
-            const baseDmg = p.kind === 'cannon' ? 1100 : Math.round(1650 * loadoutSpec.spearDamageMult);
-            if (t.kind === 'armored' && !t.armorBroken && p.kind === 'spear') {
-              t.armorBroken = true;
-              spawnDamagePopup(t.torsoWorld, 'ARMOR SHATTERED!', '#FFE08A');
+          const distColumn = Math.hypot(p.pos.x - t.position.x, p.pos.z - t.position.z);
+          const distVert = Math.max(0, p.pos.y - (t.position.y + t.height), t.position.y - p.pos.y);
+          const dist = Math.min(
+            p.pos.distanceTo(t.napeWorld),
+            p.pos.distanceTo(t.torsoWorld),
+            Math.hypot(distColumn, distVert),
+          );
+          const effectiveR = t.kind === 'colossal' ? blastRadius + 18 : blastRadius + t.radius;
+          if (dist <= effectiveR) {
+            hitCount++;
+            const falloff = Math.max(0.55, 1 - (dist / Math.max(effectiveR, 1)) * 0.45);
+            const rawMax = p.kind === 'cannon' ? 1850 : Math.round(1650 * loadoutSpec.spearDamageMult);
+            const baseDmg = Math.round(rawMax * falloff);
+            if (t.kind === 'armored' && !t.armorBroken) {
+              if (p.kind === 'spear' || baseDmg >= 1450) {
+                t.armorBroken = true;
+                spawnDamagePopup(t.torsoWorld, 'ARMOR SHATTERED!', '#FFE08A');
+              }
             }
             t.hp = Math.max(0, t.hp - baseDmg);
+            t.regenCooldown = 4.2;
             spawnDamagePopup(
               t.napeWorld,
               `${baseDmg}`,
-              '#FF9F38',
-              p.kind === 'cannon' ? 'CANNON!' : 'THUNDER SPEAR!',
+              p.kind === 'cannon' ? '#FFD06A' : '#FF9F38',
+              p.kind === 'cannon' ? 'CANNON BLAST!' : 'THUNDER SPEAR!',
             );
             if (t.hp <= 0) {
+              killCount++;
               t.state = 'dying';
               t.stateTimer = 0;
               t.deathProgress = 0;
               store.addKill(TITAN_SPECS[t.kind].scoreValue, true);
-              triggerSteamBurst(t.torsoWorld, t.height * 0.35, 14);
+              triggerSteamBurst(t.torsoWorld, t.height * 0.42, 16);
             } else {
               t.state = t.kind === 'colossal' ? 'exposed' : 'staggered';
               t.stateTimer = 0;
             }
           }
+        }
+        if (p.kind === 'cannon' && hitCount > 0) {
+          playerRuntime.killFlash = killCount > 0 ? 0.9 : 0.4;
+          spawnDamagePopup(
+            playerRuntime.chestPosition.clone().add(new THREE.Vector3(0, 2.2, 0)),
+            killCount > 0 ? `CANNON KILL ×${killCount}!` : `CANNON HIT ×${hitCount}`,
+            '#FFE08A',
+          );
         }
         continue;
       }

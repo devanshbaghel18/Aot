@@ -1,24 +1,51 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { getTitanMaterials } from './TitanMaterials';
 
+export interface ShifterPoseRefs {
+  body?: import('three').Group | null;
+  head?: import('three').Group | null;
+  leftArm?: import('three').Group | null;
+  rightArm?: import('three').Group | null;
+  leftLeg?: import('three').Group | null;
+  rightLeg?: import('three').Group | null;
+}
+
 /**
- * 16m Armored Titan rig: smooth organic CapsuleGeometry anatomy with zero shoulder gaps,
- * sculpted beveled bronze-ivory plates hugging the torso, and menacing recessed amber eyes.
+ * 16m Armored Titan rig: full animated poseRef articulation (legs, arms, torso, head),
+ * sculpted beveled bronze-ivory plates hugging muscles, feet, fists & menacing amber eyes.
  */
-export function ArmoredModel({ armorBroken = false }: { armorBroken?: boolean }) {
+export function ArmoredModel({
+  armorBroken = false,
+  poseRef,
+}: {
+  armorBroken?: boolean;
+  poseRef?: React.MutableRefObject<ShifterPoseRefs>;
+}) {
   const mats = useMemo(() => getTitanMaterials(), []);
   const plateMat = armorBroken ? mats.armoredPlateCracked : mats.armoredPlate;
+  const internalRefs = useRef<ShifterPoseRefs>({});
+  const refs = poseRef ?? internalRefs;
 
   return (
     <group>
-      {/* Heavy organic armored legs */}
-      {[-1, 1].map((side) => (
-        <group key={side} position={[side * 0.1, 0.46, 0]}>
+      {/* Heavy animated organic armored legs + feet */}
+      {([-1, 1] as const).map((side) => (
+        <group
+          key={side}
+          ref={(el) => {
+            if (side === -1) refs.current.leftLeg = el;
+            else refs.current.rightLeg = el;
+          }}
+          position={[side * 0.1, 0.46, 0]}
+        >
           <mesh position={[0, -0.11, 0]} material={mats.colossalMuscleDark} castShadow>
             <capsuleGeometry args={[0.062, 0.14, 6, 10]} />
           </mesh>
           <mesh position={[0, -0.1, 0.036]} scale={[1.0, 1.0, 0.45]} material={plateMat}>
             <capsuleGeometry args={[0.056, 0.14, 5, 8]} />
+          </mesh>
+          <mesh position={[0, -0.23, 0.042]} scale={[0.9, 0.72, 0.52]} material={plateMat}>
+            <sphereGeometry args={[0.044, 8, 7]} />
           </mesh>
           <mesh position={[0, -0.34, 0]} material={mats.colossalMuscleDark} castShadow>
             <capsuleGeometry args={[0.054, 0.14, 6, 10]} />
@@ -26,11 +53,19 @@ export function ArmoredModel({ armorBroken = false }: { armorBroken?: boolean })
           <mesh position={[0, -0.33, 0.035]} scale={[1.0, 1.0, 0.42]} material={plateMat}>
             <capsuleGeometry args={[0.048, 0.15, 5, 8]} />
           </mesh>
+          <mesh position={[0, -0.455, 0.035]} scale={[0.95, 0.44, 1.55]} material={plateMat} castShadow>
+            <sphereGeometry args={[0.052, 8, 6]} />
+          </mesh>
         </group>
       ))}
 
       {/* Sculpted muscular armored torso */}
-      <group position={[0, 0.48, 0]}>
+      <group
+        ref={(el) => {
+          refs.current.body = el;
+        }}
+        position={[0, 0.48, 0]}
+      >
         <mesh scale={[1.26, 0.78, 0.76]} material={mats.colossalMuscleDark}>
           <cylinderGeometry args={[0.135, 0.12, 0.14, 10]} />
         </mesh>
@@ -49,6 +84,18 @@ export function ArmoredModel({ armorBroken = false }: { armorBroken?: boolean })
             <sphereGeometry args={[0.082, 10, 8]} />
           </mesh>
         ))}
+        {/* Curved dorsal back armor plates */}
+        {[-1, 1].map((side) => (
+          <mesh
+            key={`bk-${side}`}
+            position={[side * 0.072, 0.24, -0.064]}
+            scale={[1.1, 0.85, 0.48]}
+            material={plateMat}
+            castShadow
+          >
+            <sphereGeometry args={[0.078, 10, 8]} />
+          </mesh>
+        ))}
         {/* Curved abdominal armor bands */}
         {[0.145, 0.085].map((ay, idx) => (
           <mesh
@@ -61,9 +108,16 @@ export function ArmoredModel({ armorBroken = false }: { armorBroken?: boolean })
           </mesh>
         ))}
 
-        {/* Seamless armored shoulder pauldrons & capsule arms */}
-        {[-1, 1].map((side) => (
-          <group key={`aarm-${side}`} position={[side * 0.195, 0.29, 0]}>
+        {/* Animated armored shoulder pauldrons, capsule arms & heavy fists */}
+        {([-1, 1] as const).map((side) => (
+          <group
+            key={`aarm-${side}`}
+            ref={(el) => {
+              if (side === -1) refs.current.leftArm = el;
+              else refs.current.rightArm = el;
+            }}
+            position={[side * 0.195, 0.29, 0]}
+          >
             <mesh scale={[1.18, 0.94, 0.98]} material={plateMat} castShadow>
               <sphereGeometry args={[0.078, 10, 8]} />
             </mesh>
@@ -73,6 +127,9 @@ export function ArmoredModel({ armorBroken = false }: { armorBroken?: boolean })
             <mesh position={[side * 0.022, -0.34, 0.02]} material={plateMat} castShadow>
               <capsuleGeometry args={[0.042, 0.18, 5, 8]} />
             </mesh>
+            <mesh position={[side * 0.024, -0.46, 0.028]} scale={[1.05, 1.0, 0.88]} material={plateMat}>
+              <sphereGeometry args={[0.042, 8, 7]} />
+            </mesh>
           </group>
         ))}
 
@@ -81,19 +138,25 @@ export function ArmoredModel({ armorBroken = false }: { armorBroken?: boolean })
           <cylinderGeometry args={[0.068, 0.125, 0.1, 10]} />
         </mesh>
 
-        {/* Vulnerable nape (glows brightly once armorBroken!) */}
-        <mesh position={[0, 0.365, -0.075]}>
-          <boxGeometry args={[0.082, 0.092, 0.026]} />
+        {/* Nape plate (natural armored plate until broken by Thunder Spears / cannons!) */}
+        <mesh position={[0, 0.365, -0.075]} scale={[1.0, 1.0, 0.42]}>
+          <sphereGeometry args={[0.056, 8, 7]} />
           <meshStandardMaterial
-            color={armorBroken ? '#B82C22' : '#7A6852'}
-            emissive={armorBroken ? '#FF5A3D' : '#22140E'}
-            emissiveIntensity={armorBroken ? 0.95 : 0.08}
-            roughness={0.5}
+            color={armorBroken ? '#8A2820' : '#B8A88C'}
+            emissive={armorBroken ? '#FF4A2E' : '#000000'}
+            emissiveIntensity={armorBroken ? 0.55 : 0}
+            roughness={armorBroken ? 0.5 : 0.38}
+            metalness={armorBroken ? 0.08 : 0.28}
           />
         </mesh>
 
         {/* Armored helmet head + dark recessed brow + restrained menacing amber eyes */}
-        <group position={[0, 0.43, 0.012]}>
+        <group
+          ref={(el) => {
+            refs.current.head = el;
+          }}
+          position={[0, 0.43, 0.012]}
+        >
           <mesh scale={[0.98, 1.12, 1.04]} material={plateMat} castShadow>
             <sphereGeometry args={[0.074, 12, 10]} />
           </mesh>
@@ -103,6 +166,12 @@ export function ArmoredModel({ armorBroken = false }: { armorBroken?: boolean })
           <mesh position={[0, 0.014, 0.058]} scale={[1.2, 0.28, 0.38]} material={mats.mouthDark}>
             <boxGeometry args={[0.08, 0.045, 0.04]} />
           </mesh>
+          {/* Short swept-back blond-ash armor crown spikes */}
+          {[-0.035, 0, 0.035].map((hx, hi) => (
+            <mesh key={`ah-${hi}`} position={[hx, 0.068, -0.025]} rotation={[-0.7, 0, hx * -2.2]} material={plateMat}>
+              <coneGeometry args={[0.024, 0.075, 5]} />
+            </mesh>
+          ))}
           {[-1, 1].map((side) => (
             <mesh key={side} position={[side * 0.024, 0.012, 0.074]}>
               <sphereGeometry args={[0.0065, 6, 6]} />
@@ -116,26 +185,43 @@ export function ArmoredModel({ armorBroken = false }: { armorBroken?: boolean })
 }
 
 /**
- * 18m Beast Titan rig: towering hunched ape silhouette, coarse brown fur PBR material,
+ * 18m Beast Titan rig: full animated poseRef articulation, coarse brown fur PBR material,
  * rounded pot-belly, elongated knuckle-dragging throwing arms, bearded jaw & sharp ears.
  */
-export function BeastModel() {
+export function BeastModel({ poseRef }: { poseRef?: React.MutableRefObject<ShifterPoseRefs> }) {
   const mats = useMemo(() => getTitanMaterials(), []);
+  const internalRefs = useRef<ShifterPoseRefs>({});
+  const refs = poseRef ?? internalRefs;
 
   return (
     <group>
-      {[-1, 1].map((side) => (
-        <group key={side} position={[side * 0.115, 0.42, 0]}>
+      {([-1, 1] as const).map((side) => (
+        <group
+          key={side}
+          ref={(el) => {
+            if (side === -1) refs.current.leftLeg = el;
+            else refs.current.rightLeg = el;
+          }}
+          position={[side * 0.115, 0.42, 0]}
+        >
           <mesh position={[0, -0.1, 0]} material={mats.beastFur} castShadow>
             <capsuleGeometry args={[0.058, 0.14, 6, 10]} />
           </mesh>
           <mesh position={[0, -0.3, 0.01]} material={mats.beastFur} castShadow>
             <capsuleGeometry args={[0.048, 0.15, 6, 10]} />
           </mesh>
+          <mesh position={[0, -0.41, 0.032]} scale={[1.0, 0.45, 1.48]} material={mats.beastFur}>
+            <sphereGeometry args={[0.048, 8, 6]} />
+          </mesh>
         </group>
       ))}
 
-      <group position={[0, 0.44, 0]}>
+      <group
+        ref={(el) => {
+          refs.current.body = el;
+        }}
+        position={[0, 0.44, 0]}
+      >
         <mesh position={[0, 0.13, 0.03]} scale={[1.22, 1.05, 1.05]} material={mats.beastFur} castShadow>
           <sphereGeometry args={[0.165, 12, 10]} />
         </mesh>
@@ -143,8 +229,15 @@ export function BeastModel() {
           <sphereGeometry args={[0.145, 12, 10]} />
         </mesh>
 
-        {[-1, 1].map((side) => (
-          <group key={`barm-${side}`} position={[side * 0.23, 0.3, 0]}>
+        {([-1, 1] as const).map((side) => (
+          <group
+            key={`barm-${side}`}
+            ref={(el) => {
+              if (side === -1) refs.current.leftArm = el;
+              else refs.current.rightArm = el;
+            }}
+            position={[side * 0.23, 0.3, 0]}
+          >
             <mesh scale={[1.1, 1.0, 1.0]} material={mats.beastFur}>
               <sphereGeometry args={[0.072, 9, 8]} />
             </mesh>
@@ -160,12 +253,17 @@ export function BeastModel() {
           </group>
         ))}
 
-        <mesh position={[0, 0.38, -0.095]}>
-          <boxGeometry args={[0.078, 0.095, 0.028]} />
-          <meshStandardMaterial color="#8F2822" emissive="#E85A4A" emissiveIntensity={0.35} />
+        {/* Natural furred nape ridge (no bright neon rectangle) */}
+        <mesh position={[0, 0.37, -0.088]} scale={[0.95, 1.05, 0.48]} material={mats.colossalMuscleDark}>
+          <sphereGeometry args={[0.045, 8, 7]} />
         </mesh>
 
-        <group position={[0, 0.44, 0.045]}>
+        <group
+          ref={(el) => {
+            refs.current.head = el;
+          }}
+          position={[0, 0.44, 0.045]}
+        >
           <mesh scale={[1.05, 1.0, 1.08]} material={mats.beastFur} castShadow>
             <sphereGeometry args={[0.078, 12, 10]} />
           </mesh>

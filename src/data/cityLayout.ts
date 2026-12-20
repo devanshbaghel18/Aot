@@ -118,6 +118,12 @@ export interface ObstacleBox {
   height: number;
 }
 
+export interface StableBarnDef {
+  x: number;
+  z: number;
+  rotationY: number;
+}
+
 export interface CityLayout {
   buildings: BuildingDef[];
   bridges: BridgeDef[];
@@ -125,6 +131,7 @@ export interface CityLayout {
   bastions: BastionTowerDef[];
   cannons: CannonDef[];
   supplyStations: SupplyStationDef[];
+  stableBarn: StableBarnDef;
   giantTrees: GiantTreeDef[];
   trees: TreeDef[];
   flags: FlagDef[];
@@ -422,6 +429,8 @@ export function generateCityLayout(): CityLayout {
       if (Math.abs(z) < 16) continue;
       // Clear HQ Supply Depot courtyard & spawn area
       if (x < -18 && x > -62 && z < -68 && z > -130) continue;
+      // Clear Survey Corps Stable Barn & Horse Paddock across the canal plaza
+      if (x > 16 && x < 68 && z < -46 && z > -98) continue;
       // Clear East Market Resupply courtyard
       if (x > 56 && x < 96 && z > -16 && z < 36) continue;
       // Clear South Gate staging zone so breached Titans fan out cleanly
@@ -573,6 +582,8 @@ export function generateCityLayout(): CityLayout {
     });
   }
 
+  const stableBarn: StableBarnDef = { x: 40, z: -72, rotationY: -Math.PI / 2 };
+
   return {
     buildings,
     bridges,
@@ -580,6 +591,7 @@ export function generateCityLayout(): CityLayout {
     bastions,
     cannons,
     supplyStations,
+    stableBarn,
     giantTrees,
     trees,
     flags,

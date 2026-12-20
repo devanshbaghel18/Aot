@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { CuboidCollider, CylinderCollider, RigidBody } from '@react-three/rapier';
+import { ConvexHullCollider, CuboidCollider, CylinderCollider, RigidBody } from '@react-three/rapier';
 import * as THREE from 'three';
 import { CITY_LAYOUT, type SupplyStationDef } from '../../data/cityLayout';
 import { WORLD_CONFIG } from '../../config/gameConfig';
@@ -358,6 +358,29 @@ export function WalledCity() {
       });
       wallBodyRef.current.instanceMatrix.needsUpdate = true;
       wallCapRef.current.instanceMatrix.needsUpdate = true;
+      wallBodyRef.current.computeBoundingSphere();
+      wallCapRef.current.computeBoundingSphere();
+    }
+    // Recompute bounds across all instanced meshes so Three.js never culls the city on the origin unit sphere
+    const allRefs = [
+      ...plasterRefs.current,
+      stoneBldgRef.current,
+      plinthRef.current,
+      corniceRef.current,
+      terraRoofRef.current,
+      slateRoofRef.current,
+      chimneyRef.current,
+      cannonBaseRef.current,
+      cannonBarrelRef.current,
+      giantTrunkRef.current,
+      giantCanopyRef.current,
+      giantCanopyTopRef.current,
+      bastionBodyRef.current,
+      bastionRoofRef.current,
+      mountainRef.current,
+    ];
+    for (const m of allRefs) {
+      m?.computeBoundingSphere();
     }
   }, [buckets, mountainSpecs]);
 
@@ -414,16 +437,40 @@ export function WalledCity() {
         </mesh>
       </RigidBody>
 
-      {/* Compound Physics Body for ALL City Buildings (1 RigidBody instead of ~100!) */}
+      {/* Compound Physics Body for ALL City Buildings + Slanted Gable Roofs (1 RigidBody instead of ~200!) */}
       <RigidBody type="fixed" colliders={false} userData={{ kind: 'building', grappleable: true }}>
-        {CITY_LAYOUT.buildings.map((b) => (
-          <CuboidCollider
-            key={`bc-${b.id}`}
-            args={[b.width * 0.5, b.height * 0.5, b.depth * 0.5]}
-            position={[b.x, b.height * 0.5, b.z]}
-            rotation={[0, b.rotationY, 0]}
-          />
-        ))}
+        {CITY_LAYOUT.buildings.map((b) => {
+          const rw = b.width + 1.3;
+          const rh = b.roofHeight;
+          const rd = b.depth + 1.1;
+          const hw = rw * 0.5;
+          const hd = rd * 0.5;
+          return (
+            <group key={`bc-${b.id}`}>
+              <CuboidCollider
+                args={[b.width * 0.5, b.height * 0.5, b.depth * 0.5]}
+                position={[b.x, b.height * 0.5, b.z]}
+                rotation={[0, b.rotationY, 0]}
+              />
+              {!b.platformTop && rh > 0.2 && (
+                <ConvexHullCollider
+                  args={[
+                    [
+                      -hw, 0, -hd,
+                      hw, 0, -hd,
+                      0, rh, -hd,
+                      -hw, 0, hd,
+                      hw, 0, hd,
+                      0, rh, hd,
+                    ],
+                  ]}
+                  position={[b.x, b.height, b.z]}
+                  rotation={[0, b.rotationY, 0]}
+                />
+              )}
+            </group>
+          );
+        })}
       </RigidBody>
 
       {/* Compound Physics Body for ALL Giant Trees */}
@@ -458,6 +505,7 @@ export function WalledCity() {
             material={materials.plasters[gIdx]}
             castShadow
             receiveShadow
+            frustumCulled={false}
           >
             <boxGeometry args={[1, 1, 1]} />
           </instancedMesh>
@@ -470,6 +518,7 @@ export function WalledCity() {
           material={materials.stoneTower}
           castShadow
           receiveShadow
+          frustumCulled={false}
         >
           <boxGeometry args={[1, 1, 1]} />
         </instancedMesh>
@@ -481,6 +530,7 @@ export function WalledCity() {
         args={[undefined, undefined, CITY_LAYOUT.buildings.length]}
         material={materials.stoneTrim}
         receiveShadow
+        frustumCulled={false}
       >
         <boxGeometry args={[1, 1, 1]} />
       </instancedMesh>
@@ -488,6 +538,7 @@ export function WalledCity() {
         ref={corniceRef}
         args={[undefined, undefined, CITY_LAYOUT.buildings.length]}
         material={materials.stoneTrim}
+        frustumCulled={false}
       >
         <boxGeometry args={[1, 1, 1]} />
       </instancedMesh>
@@ -498,6 +549,7 @@ export function WalledCity() {
           material={materials.roofTerracotta}
           castShadow
           receiveShadow
+          frustumCulled={false}
         />
       )}
       {buckets.slateRoofs.length > 0 && (
@@ -507,6 +559,7 @@ export function WalledCity() {
           material={materials.roofSlate}
           castShadow
           receiveShadow
+          frustumCulled={false}
         />
       )}
       {buckets.chimneys.length > 0 && (
@@ -514,6 +567,7 @@ export function WalledCity() {
           ref={chimneyRef}
           args={[undefined, undefined, buckets.chimneys.length]}
           material={materials.chimney}
+          frustumCulled={false}
         >
           <boxGeometry args={[1, 1, 1]} />
         </instancedMesh>
@@ -597,9 +651,17 @@ export function WalledCity() {
             >
               <boxGeometry args={[archOpening + 2, upperH, seg.depth]} />
             </mesh>
+            <CuboidCollider
+              args={[(seg.width + 0.5) * 0.5, 0.5, (seg.depth + 1.4) * 0.5]}
+              position={[0, seg.height + 0.4, 0]}
+            />
             <mesh position={[0, seg.height + 0.4, 0]} material={materials.stoneTrim}>
               <boxGeometry args={[seg.width + 0.5, 1.0, seg.depth + 1.4]} />
             </mesh>
+            <CuboidCollider
+              args={[seg.width * 0.36, 3.4, (seg.depth + 1.8) * 0.5]}
+              position={[0, seg.height + 4.4, 0]}
+            />
             <mesh position={[0, seg.height + 4.4, 0]} material={materials.roofSlate}>
               <boxGeometry args={[seg.width * 0.72, 6.8, seg.depth + 1.8]} />
             </mesh>
@@ -628,15 +690,21 @@ export function WalledCity() {
         );
       })}
 
-      {/* Compound Physics Body for ALL 34 Solid Outer Wall Segments */}
+      {/* Compound Physics Body for ALL 34 Solid Outer Wall Segments + Top Stone Walkway Caps */}
       <RigidBody type="fixed" colliders={false} userData={{ kind: 'wall', grappleable: true }}>
         {buckets.solidWalls.map((seg) => (
-          <CuboidCollider
-            key={`wc-${seg.id}`}
-            args={[seg.width * 0.5, seg.height * 0.5, seg.depth * 0.5]}
-            position={[seg.x, seg.height * 0.5, seg.z]}
-            rotation={[0, seg.rotationY, 0]}
-          />
+          <group key={`wc-${seg.id}`}>
+            <CuboidCollider
+              args={[seg.width * 0.5, seg.height * 0.5, seg.depth * 0.5]}
+              position={[seg.x, seg.height * 0.5, seg.z]}
+              rotation={[0, seg.rotationY, 0]}
+            />
+            <CuboidCollider
+              args={[(seg.width + 0.4) * 0.5, 0.5, (seg.depth + 1.4) * 0.5]}
+              position={[seg.x, seg.height + 0.35, seg.z]}
+              rotation={[0, seg.rotationY, 0]}
+            />
+          </group>
         ))}
       </RigidBody>
       <instancedMesh
@@ -644,6 +712,7 @@ export function WalledCity() {
         args={[undefined, undefined, buckets.solidWalls.length]}
         material={materials.stoneWall}
         receiveShadow
+        frustumCulled={false}
       >
         <boxGeometry args={[1, 1, 1]} />
       </instancedMesh>
@@ -651,6 +720,7 @@ export function WalledCity() {
         ref={wallCapRef}
         args={[undefined, undefined, buckets.solidWalls.length]}
         material={materials.stoneTrim}
+        frustumCulled={false}
       >
         <boxGeometry args={[1, 1, 1]} />
       </instancedMesh>
@@ -662,6 +732,7 @@ export function WalledCity() {
         material={materials.stoneTower}
         castShadow
         receiveShadow
+        frustumCulled={false}
       >
         <cylinderGeometry args={[1, 1.08, 1, 10]} />
       </instancedMesh>
@@ -669,16 +740,17 @@ export function WalledCity() {
         ref={bastionRoofRef}
         args={[undefined, undefined, CITY_LAYOUT.bastions.length]}
         material={materials.roofSlate}
+        frustumCulled={false}
       >
         <coneGeometry args={[1, 1, 10]} />
       </instancedMesh>
 
       {/* Instanced Wall-Top Cannons (2 draw calls!) */}
-      <instancedMesh ref={cannonBaseRef} args={[undefined, undefined, CITY_LAYOUT.cannons.length]}>
+      <instancedMesh ref={cannonBaseRef} args={[undefined, undefined, CITY_LAYOUT.cannons.length]} frustumCulled={false}>
         <boxGeometry args={[1, 1, 1]} />
         <meshStandardMaterial color="#3A2F26" roughness={0.88} />
       </instancedMesh>
-      <instancedMesh ref={cannonBarrelRef} args={[undefined, undefined, CITY_LAYOUT.cannons.length]}>
+      <instancedMesh ref={cannonBarrelRef} args={[undefined, undefined, CITY_LAYOUT.cannons.length]} frustumCulled={false}>
         <cylinderGeometry args={[0.32, 0.44, 4.4, 8]} />
         <meshStandardMaterial color="#25292E" metalness={0.82} roughness={0.38} />
       </instancedMesh>
@@ -689,21 +761,22 @@ export function WalledCity() {
         args={[undefined, undefined, CITY_LAYOUT.giantTrees.length]}
         castShadow
         receiveShadow
+        frustumCulled={false}
       >
         <cylinderGeometry args={[0.82, 1.18, 1, 8]} />
         <meshStandardMaterial color="#4B392B" roughness={0.96} />
       </instancedMesh>
-      <instancedMesh ref={giantCanopyRef} args={[undefined, undefined, CITY_LAYOUT.giantTrees.length]}>
+      <instancedMesh ref={giantCanopyRef} args={[undefined, undefined, CITY_LAYOUT.giantTrees.length]} frustumCulled={false}>
         <dodecahedronGeometry args={[1, 0]} />
         <meshStandardMaterial color="#2D432B" roughness={0.94} />
       </instancedMesh>
-      <instancedMesh ref={giantCanopyTopRef} args={[undefined, undefined, CITY_LAYOUT.giantTrees.length]}>
+      <instancedMesh ref={giantCanopyTopRef} args={[undefined, undefined, CITY_LAYOUT.giantTrees.length]} frustumCulled={false}>
         <dodecahedronGeometry args={[1, 0]} />
         <meshStandardMaterial color="#385435" roughness={0.92} />
       </instancedMesh>
 
       {/* Instanced Distant Horizon Mountains (1 draw call, detail=0!) */}
-      <instancedMesh ref={mountainRef} args={[undefined, undefined, mountainSpecs.length]}>
+      <instancedMesh ref={mountainRef} args={[undefined, undefined, mountainSpecs.length]} frustumCulled={false}>
         <dodecahedronGeometry args={[1, 0]} />
         <meshStandardMaterial color="#76838B" roughness={1} metalness={0} />
       </instancedMesh>

@@ -114,67 +114,95 @@ function buildColossalMuscleMaps() {
 }
 
 /**
- * Generates weathered fleshy skin PBR maps with pores, veins, and stretch marks for Pure/Abnormal Titans.
+ * Generates organic fleshy skin PBR maps (mottled pores, subsurface veins & bruises — NO vertical wood streaks!).
  */
 function buildTitanSkinMaps() {
   const size = 256;
   const colorCanvas = document.createElement('canvas');
   const bumpCanvas = document.createElement('canvas');
-  colorCanvas.width = bumpCanvas.width = size;
-  colorCanvas.height = bumpCanvas.height = size;
+  const roughCanvas = document.createElement('canvas');
+  colorCanvas.width = bumpCanvas.width = roughCanvas.width = size;
+  colorCanvas.height = bumpCanvas.height = roughCanvas.height = size;
   const cCtx = colorCanvas.getContext('2d')!;
   const bCtx = bumpCanvas.getContext('2d')!;
+  const rCtx = roughCanvas.getContext('2d')!;
   const rand = createRng(4407);
 
-  cCtx.fillStyle = '#D8C7B8';
+  cCtx.fillStyle = '#E0C8B6';
   cCtx.fillRect(0, 0, size, size);
   bCtx.fillStyle = '#808080';
   bCtx.fillRect(0, 0, size, size);
+  rCtx.fillStyle = '#B4B4B4';
+  rCtx.fillRect(0, 0, size, size);
 
-  // Subtle organic mottling / bruised flesh tones
-  for (let i = 0; i < 90; i++) {
+  // Soft mottled organic flesh patches & bruised capillaries (subsurface skin feel)
+  for (let i = 0; i < 160; i++) {
     const x = rand() * size;
     const y = rand() * size;
-    const r = 10 + rand() * 26;
+    const r = 8 + rand() * 28;
     const g = cCtx.createRadialGradient(x, y, 2, x, y, r);
-    const warm = rand() > 0.45;
-    g.addColorStop(0, warm ? 'rgba(175,112,92,0.18)' : 'rgba(120,88,78,0.14)');
+    const tone = rand();
+    g.addColorStop(
+      0,
+      tone > 0.62
+        ? 'rgba(182, 102, 86, 0.22)'
+        : tone > 0.25
+          ? 'rgba(238, 212, 192, 0.16)'
+          : 'rgba(128, 86, 78, 0.18)',
+    );
     g.addColorStop(1, 'rgba(0,0,0,0)');
     cCtx.fillStyle = g;
     cCtx.beginPath();
     cCtx.arc(x, y, r, 0, Math.PI * 2);
     cCtx.fill();
+
+    // Sweaty specular sheen variation on skin shoulders/brow
+    const rv = Math.round(135 + rand() * 82);
+    rCtx.fillStyle = `rgba(${rv},${rv},${rv},0.26)`;
+    rCtx.beginPath();
+    rCtx.arc(x, y, r * 0.7, 0, Math.PI * 2);
+    rCtx.fill();
   }
 
-  // Faint subcutaneous muscle lines & pores
-  for (let i = 0; i < 55; i++) {
-    const x = rand() * size;
-    cCtx.strokeStyle = `rgba(110,68,58,${0.08 + rand() * 0.14})`;
-    cCtx.lineWidth = 1 + rand() * 2;
+  // Subtle branching organic veins (curved, thin, faint)
+  for (let i = 0; i < 28; i++) {
+    let vx = rand() * size;
+    let vy = rand() * size;
+    cCtx.strokeStyle = `rgba(116, 62, 66, ${0.12 + rand() * 0.12})`;
+    cCtx.lineWidth = 0.8 + rand() * 1.1;
     cCtx.beginPath();
-    cCtx.moveTo(x, 0);
-    cCtx.lineTo(x + (rand() - 0.5) * 18, size);
+    cCtx.moveTo(vx, vy);
+    for (let s = 0; s < 5; s++) {
+      vx += (rand() - 0.5) * 32;
+      vy += (rand() - 0.5) * 32;
+      cCtx.lineTo(vx, vy);
+    }
     cCtx.stroke();
+  }
 
-    const bv = Math.round(90 + rand() * 90);
-    bCtx.strokeStyle = `rgba(${bv},${bv},${bv},0.35)`;
-    bCtx.lineWidth = 1.5;
-    bCtx.beginPath();
-    bCtx.moveTo(x, 0);
-    bCtx.lineTo(x + (rand() - 0.5) * 18, size);
-    bCtx.stroke();
+  // Micro skin pores & soft dimples
+  for (let i = 0; i < 900; i++) {
+    const px = rand() * size;
+    const py = rand() * size;
+    const bv = rand() > 0.5 ? 142 : 104;
+    bCtx.fillStyle = `rgba(${bv},${bv},${bv},0.35)`;
+    bCtx.fillRect(px, py, 2, 2);
   }
 
   const map = new THREE.CanvasTexture(colorCanvas);
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
-  map.repeat.set(1.5, 1.5);
+  map.repeat.set(1.2, 1.2);
   map.colorSpace = THREE.SRGBColorSpace;
 
   const bumpMap = new THREE.CanvasTexture(bumpCanvas);
   bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
-  bumpMap.repeat.set(1.5, 1.5);
+  bumpMap.repeat.set(1.2, 1.2);
 
-  return { map, bumpMap };
+  const roughnessMap = new THREE.CanvasTexture(roughCanvas);
+  roughnessMap.wrapS = roughnessMap.wrapT = THREE.RepeatWrapping;
+  roughnessMap.repeat.set(1.2, 1.2);
+
+  return { map, bumpMap, roughnessMap };
 }
 
 export interface TitanMaterialCache {
@@ -187,6 +215,7 @@ export interface TitanMaterialCache {
   beastFur: THREE.MeshStandardMaterial;
   pureSkinBaseMap: THREE.CanvasTexture;
   pureSkinBumpMap: THREE.CanvasTexture;
+  pureSkinRoughMap: THREE.CanvasTexture;
   bone: THREE.MeshStandardMaterial;
   mouthDark: THREE.MeshStandardMaterial;
 }
@@ -251,6 +280,7 @@ export function getTitanMaterials(): TitanMaterialCache {
     }),
     pureSkinBaseMap: sMaps.map,
     pureSkinBumpMap: sMaps.bumpMap,
+    pureSkinRoughMap: sMaps.roughnessMap,
     bone: new THREE.MeshStandardMaterial({
       color: '#E5DAC8',
       roughness: 0.52,
@@ -278,8 +308,13 @@ export function getPooledPureMaterial(color: string, roughness = 0.72): THREE.Me
   const mat = new THREE.MeshStandardMaterial({
     color,
     map: base.pureSkinBaseMap,
-    roughness,
-    metalness: 0.03,
+    bumpMap: base.pureSkinBumpMap,
+    bumpScale: 0.022,
+    roughnessMap: base.pureSkinRoughMap,
+    roughness: roughness + 0.16,
+    metalness: 0.04,
+    emissive: '#3D140E',
+    emissiveIntensity: 0.055,
   });
   pooledPureMaterials.set(key, mat);
   return mat;

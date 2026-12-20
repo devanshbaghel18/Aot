@@ -19,6 +19,7 @@ import { VfxParticles } from '../components/odm/VfxParticles';
 import { TacticalProjectiles } from '../components/odm/TacticalProjectiles';
 import { SquadManager } from '../components/squad/SquadManager';
 import { ScoutHorse } from '../components/world/ScoutHorse';
+import { StableBarn } from '../components/world/StableBarn';
 import { AerialRingCourse } from '../components/world/AerialRingCourse';
 import { WorldInteractiveProps } from '../components/world/WorldInteractiveProps';
 import { AttackTitanRig } from '../components/character/AttackTitanRig';
@@ -31,6 +32,7 @@ function SceneContent() {
       <Atmosphere />
       <Physics gravity={[0, PHYSICS_CONFIG.gravity, 0]} timeStep="vary">
         <WalledCity />
+        <StableBarn />
         <PlayerController />
         <ThirdPersonCamera />
         <TelemetryCollector />

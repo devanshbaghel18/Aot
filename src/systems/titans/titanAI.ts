@@ -1,6 +1,7 @@
 import { CITY_LAYOUT } from '../../data/cityLayout';
 import { WORLD_CONFIG } from '../../config/gameConfig';
 import { soundEngine } from '../audio/soundEngine';
+import { liveHorses } from '../horses/horseTypes';
 import { TITAN_SPECS, type LiveTitan } from './titanTypes';
 
 function normalizeAngle(a: number): number {
@@ -38,7 +39,7 @@ export function updateTitanHitboxes(t: LiveTitan): void {
       t.position.z + cosY * t.height * 0.42,
     );
     t.anklesWorld.set(t.position.x, t.position.y + 0.9, t.position.z);
-    t.napeRadius = Math.max(1.85, t.height * 0.21);
+    t.napeRadius = Math.max(1.45, t.height * 0.15);
     return;
   }
 
@@ -73,7 +74,7 @@ export function updateTitanHitboxes(t: LiveTitan): void {
   );
 
   t.anklesWorld.set(t.position.x, t.position.y + Math.max(1.2, t.height * 0.13), t.position.z);
-  t.napeRadius = t.kind === 'colossal' ? 6.2 : Math.max(1.65, t.height * 0.175);
+  t.napeRadius = t.kind === 'colossal' ? 5.4 : Math.max(1.25, t.height * 0.125);
 }
 
 function resolveTitanObstacles(t: LiveTitan): void {
@@ -151,7 +152,15 @@ export function stepTitanAI(t: LiveTitan, ctx: TitanAIStepContext): void {
   t.leapCooldown = Math.max(0, t.leapCooldown - dt);
   t.blindTimer = Math.max(0, t.blindTimer - dt);
   t.crippleTimer = Math.max(0, t.crippleTimer - dt);
+  t.regenCooldown = Math.max(0, (t.regenCooldown ?? 0) - dt);
   t.stateTimer += dt;
+
+  // Canon nape regeneration: wounded Pure/Abnormal/Crawler Titans steam & recover if not finished quickly!
+  if (t.kind !== 'colossal' && t.hp > 0 && t.hp < t.maxHp && (t.regenCooldown ?? 0) <= 0) {
+    const regenRate = t.kind === 'armored' || t.kind === 'beast' ? 0.04 : 0.09;
+    t.hp = Math.min(t.maxHp, t.hp + t.maxHp * regenRate * dt);
+    t.steamIntensity = Math.max(t.steamIntensity, 0.28);
+  }
 
   const dx = playerPos.x - t.position.x;
   const dz = playerPos.z - t.position.z;
@@ -312,7 +321,7 @@ export function stepTitanAI(t: LiveTitan, ctx: TitanAIStepContext): void {
     case 'staggered': {
       t.velocity.x *= Math.max(0, 1 - dt * 5);
       t.velocity.z *= Math.max(0, 1 - dt * 5);
-      if (t.stateTimer >= 1.35) {
+      if (t.stateTimer >= 0.85) {
         t.state = canSeePlayer ? 'chase' : 'wander';
         t.stateTimer = 0;
       }
@@ -320,12 +329,12 @@ export function stepTitanAI(t: LiveTitan, ctx: TitanAIStepContext): void {
     }
     case 'alert': {
       const targetAngle = Math.atan2(dx, dz);
-      t.yaw = lerpYaw(t.yaw, targetAngle, spec.turnSpeed * 1.25 * dt);
+      t.yaw = lerpYaw(t.yaw, targetAngle, spec.turnSpeed * 1.35 * dt);
       if (!t.roarPlayed) {
         t.roarPlayed = true;
         if (horizDist < 150) soundEngine.playTitanRoar(1 - horizDist / 165);
       }
-      if (t.stateTimer >= (t.kind === 'abnormal' || t.kind === 'crawler' ? 0.28 : 0.65)) {
+      if (t.stateTimer >= (t.kind === 'abnormal' || t.kind === 'crawler' ? 0.2 : 0.42)) {
         t.state = 'chase';
         t.stateTimer = 0;
       }
@@ -480,7 +489,7 @@ export function stepTitanAI(t: LiveTitan, ctx: TitanAIStepContext): void {
       t.yaw = lerpYaw(t.yaw, targetAngle, spec.turnSpeed * 1.15 * dt);
       t.velocity.x *= Math.max(0, 1 - dt * 8);
       t.velocity.z *= Math.max(0, 1 - dt * 8);
-      const windupDur = t.kind === 'abnormal' || t.kind === 'crawler' ? 0.34 : 0.56;
+      const windupDur = t.kind === 'abnormal' || t.kind === 'crawler' ? 0.28 : 0.44;
       if (t.stateTimer >= windupDur) {
         t.state = 'attack';
         t.stateTimer = 0;
@@ -507,8 +516,8 @@ export function stepTitanAI(t: LiveTitan, ctx: TitanAIStepContext): void {
         }
       }
 
-      if (t.stateTimer >= 0.48) {
-        t.attackCooldown = t.kind === 'abnormal' || t.kind === 'crawler' ? 1.1 : 1.7;
+      if (t.stateTimer >= 0.46) {
+        t.attackCooldown = t.kind === 'abnormal' || t.kind === 'crawler' ? 0.9 : 1.35;
         t.state = canSeePlayer ? 'chase' : 'wander';
         t.stateTimer = 0;
       }
@@ -532,6 +541,30 @@ export function stepTitanAI(t: LiveTitan, ctx: TitanAIStepContext): void {
 
   t.position.x += t.velocity.x * dt;
   t.position.z += t.velocity.z * dt;
+
+  // Titans hurt & can kill BOTH ridden and parked horses!
+  if (!passiveMode && t.state !== 'blinded' && t.state !== 'crippled' && t.state !== 'staggered') {
+    for (const h of liveHorses) {
+      if (!h.alive || h.damageCooldown > 0) continue;
+      // Don't maul horses safely inside the Barn while idle at full spawn distance unless Titan marches close!
+      const hd = Math.hypot(t.position.x - h.position.x, t.position.z - h.position.z);
+      if (hd <= t.radius + (h.mounted ? 4.4 : 3.8)) {
+        h.hp = Math.max(0, h.hp - spec.damage * (h.mounted ? 0.85 : 1.0));
+        h.damageCooldown = 1.45;
+        h.hitFlash = 1.0;
+        soundEngine.playPlayerDamage();
+        if (h.hp <= 0) {
+          h.alive = false;
+          h.respawnTimer = 18.0;
+          if (h.mounted) {
+            h.mounted = false;
+            const inv = 1 / Math.max(hd, 0.001);
+            ctx.onPlayerHit(14, (h.position.x - t.position.x) * inv, (h.position.z - t.position.z) * inv, 16, t);
+          }
+        }
+      }
+    }
+  }
 
   resolveTitanObstacles(t);
   updateTitanHitboxes(t);

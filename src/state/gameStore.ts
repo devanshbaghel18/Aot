@@ -10,6 +10,7 @@ import {
   type LoadoutId,
   type RankGrade,
 } from '../config/loadouts';
+import { resetAllHorses } from '../systems/horses/horseTypes';
 import { createInitialHookState, GrapplePairState } from '../systems/grappling/grappleTypes';
 import type { TraversalState } from '../systems/movement/traversalStateMachine';
 import {
@@ -105,6 +106,9 @@ interface GameStoreState {
 
   // Horse & Attack Titan Shifter HUD
   onHorse: boolean;
+  horseHp: number;
+  horseMaxHp: number;
+  nearHorseName: string | null;
   shifterRage: number;
   shifterActive: boolean;
 
@@ -140,7 +144,7 @@ interface GameStoreState {
   setSettings: (patch: Partial<GameSettings>) => void;
   toggleModifier: (key: keyof ChallengeModifiers) => void;
   setRingTrialState: (idx: number, total: number, timer: number, best?: number | null) => void;
-  setHorseHud: (mounted: boolean) => void;
+  setHorseHud: (mounted: boolean, hp?: number, maxHp?: number, nearName?: string | null) => void;
   setShifterHud: (rage: number, active: boolean) => void;
   setBossHud: (active: boolean, hp?: number, maxHp?: number, label?: string) => void;
 }
@@ -192,6 +196,9 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   ringBestTime: loadRingBestTime(),
 
   onHorse: false,
+  horseHp: 100,
+  horseMaxHp: 100,
+  nearHorseName: null,
   shifterRage: 0,
   shifterActive: false,
 
@@ -225,6 +232,8 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     playerRuntime.critCount = 0;
     playerRuntime.buddyCooldown = 0;
     playerRuntime.onHorse = false;
+    resetAllHorses();
+    playerRuntime.cannonCooldown = 0;
     playerRuntime.shifterRage = 0;
     playerRuntime.shifterActive = false;
     playerRuntime.shifterTimer = 0;
@@ -255,6 +264,9 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       grabProgress: 0,
       buddyCooldown: 0,
       onHorse: false,
+      horseHp: 100,
+      horseMaxHp: 100,
+      nearHorseName: null,
       shifterRage: 0,
       shifterActive: false,
       bossActive: false,
@@ -320,6 +332,9 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     playerRuntime.grabTimer = 0;
     playerRuntime.grabProgress = 0;
     playerRuntime.pendingKnockback.set(0, 0, 0);
+    playerRuntime.onHorse = false;
+    playerRuntime.cannonCooldown = 0;
+    resetAllHorses();
     set((s) => ({
       resetCounter: s.resetCounter + 1,
       paused: false,
@@ -439,7 +454,21 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       ringBestTime: best !== undefined ? best : s.ringBestTime,
     })),
 
-  setHorseHud: (onHorse) => set((s) => (s.onHorse === onHorse ? s : { onHorse })),
+  setHorseHud: (onHorse, hp, maxHp, nearHorseName) =>
+    set((s) => {
+      const nextHp = hp ?? s.horseHp;
+      const nextMax = maxHp ?? s.horseMaxHp;
+      const nextNear = nearHorseName !== undefined ? nearHorseName : s.nearHorseName;
+      if (
+        s.onHorse === onHorse &&
+        Math.round(s.horseHp) === Math.round(nextHp) &&
+        s.horseMaxHp === nextMax &&
+        s.nearHorseName === nextNear
+      ) {
+        return s;
+      }
+      return { onHorse, horseHp: nextHp, horseMaxHp: nextMax, nearHorseName: nextNear };
+    }),
 
   setShifterHud: (rage, active) =>
     set((s) =>
@@ -513,6 +542,7 @@ export interface PlayerRuntimeState {
   thunderSpears: number;
   slashTimer: number;
   slashCooldown: number;
+  cannonCooldown: number;
   reloadTimer: number;
   comboTimer: number;
   hitstopTimer: number;
@@ -594,6 +624,7 @@ export const playerRuntime: PlayerRuntimeState = {
   thunderSpears: 2,
   slashTimer: 0,
   slashCooldown: 0,
+  cannonCooldown: 0,
   reloadTimer: 0,
   comboTimer: 0,
   hitstopTimer: 0,

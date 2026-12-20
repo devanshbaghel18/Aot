@@ -19,6 +19,7 @@ import {
 import { soundEngine } from '../../systems/audio/soundEngine';
 import { attachHook, releaseHook, solveGrapplePhysics } from '../../systems/grappling/grapplePhysics';
 import { liveTitans, TITAN_SPECS } from '../../systems/titans/titanTypes';
+import { getMountedHorse, liveHorses } from '../../systems/horses/horseTypes';
 import {
   applyAirMovement,
   applyGroundMovement,
@@ -156,16 +157,59 @@ export function PlayerController() {
       playerRuntime.buddyCommandQueued = true;
     }
 
-    // Horse Mount / Dismount [H]
+    // Persistent Horse Mounting / Dismounting [H] — must visit the Stable Barn or a parked horse!
+    const activeHorse = getMountedHorse();
+    if (playerRuntime.onHorse && !activeHorse) {
+      playerRuntime.onHorse = false;
+      store.setHorseHud(false, 0, 100, null);
+    }
+    let nearestHorseIdx = -1;
+    let nearestHorseDist = 5.4;
+    if (!playerRuntime.shifterActive && !playerRuntime.onHorse) {
+      for (let hi = 0; hi < liveHorses.length; hi++) {
+        const h = liveHorses[hi];
+        if (!h.alive) continue;
+        const d = Math.hypot(playerRuntime.position.x - h.position.x, playerRuntime.position.z - h.position.z);
+        if (d < nearestHorseDist && Math.abs(playerRuntime.position.y - (h.position.y + 0.9)) < 4.5) {
+          nearestHorseDist = d;
+          nearestHorseIdx = hi;
+        }
+      }
+    }
+    const nearHorse = nearestHorseIdx >= 0 ? liveHorses[nearestHorseIdx] : null;
+    if (activeHorse) {
+      store.setHorseHud(true, activeHorse.hp, activeHorse.maxHp, null);
+    } else {
+      store.setHorseHud(false, nearHorse?.hp ?? 100, nearHorse?.maxHp ?? 100, nearHorse?.name ?? null);
+    }
+
     if (inputState.horseJustPressed) {
       inputState.horseJustPressed = false;
-      if (!playerRuntime.shifterActive && (playerRuntime.grounded || playerRuntime.onHorse)) {
-        playerRuntime.onHorse = !playerRuntime.onHorse;
-        store.setHorseHud(playerRuntime.onHorse);
-        if (playerRuntime.onHorse) {
+      if (!playerRuntime.shifterActive) {
+        if (activeHorse) {
+          // Dismount — horse stays parked right where you left it!
+          activeHorse.mounted = false;
+          activeHorse.position.set(
+            playerRuntime.position.x,
+            Math.max(0, playerRuntime.position.y - 0.9),
+            playerRuntime.position.z,
+          );
+          activeHorse.yaw = playerRuntime.characterYaw;
+          playerRuntime.onHorse = false;
+          store.setHorseHud(false, activeHorse.hp, activeHorse.maxHp, activeHorse.name);
+        } else if (nearHorse) {
+          nearHorse.mounted = true;
+          playerRuntime.onHorse = true;
           releaseHook(playerRuntime.hooks.left);
           releaseHook(playerRuntime.hooks.right);
+          store.setHorseHud(true, nearHorse.hp, nearHorse.maxHp, null);
           soundEngine.playJump();
+        } else {
+          spawnDamagePopup(
+            playerRuntime.chestPosition.clone().add(new THREE.Vector3(0, 1.4, 0)),
+            'VISIT STABLE BARN',
+            '#DFB86B',
+          );
         }
       }
     }
@@ -188,11 +232,16 @@ export function PlayerController() {
     if (inputState.shifterJustPressed) {
       inputState.shifterJustPressed = false;
       if (!playerRuntime.shifterActive && playerRuntime.shifterRage >= 100) {
+        const mh = getMountedHorse();
+        if (mh) {
+          mh.mounted = false;
+          mh.position.set(playerRuntime.position.x, 0, playerRuntime.position.z);
+        }
         playerRuntime.shifterActive = true;
         playerRuntime.shifterTimer = 20.0;
         playerRuntime.shifterBoltTimer = 0.45;
         playerRuntime.onHorse = false;
-        store.setHorseHud(false);
+        store.setHorseHud(false, 100, 100, null);
         store.setShifterHud(100, true);
         releaseHook(playerRuntime.hooks.left);
         releaseHook(playerRuntime.hooks.right);
@@ -265,6 +314,7 @@ export function PlayerController() {
     playerRuntime.killFlash = Math.max(0, playerRuntime.killFlash - dt * 2.8);
     playerRuntime.slashTimer = Math.max(0, playerRuntime.slashTimer - dt);
     playerRuntime.slashCooldown = Math.max(0, playerRuntime.slashCooldown - dt);
+    playerRuntime.cannonCooldown = Math.max(0, playerRuntime.cannonCooldown - dt);
     playerRuntime.comboTimer = Math.max(0, playerRuntime.comboTimer - dt);
     if (playerRuntime.reloadTimer > 0) {
       playerRuntime.reloadTimer = Math.max(0, playerRuntime.reloadTimer - dt);
@@ -493,81 +543,112 @@ export function PlayerController() {
             rb.setLinvel({ x: _vel.x, y: _vel.y, z: _vel.z }, true);
           }
 
-          const dullFactor = playerRuntime.bladeDurability < 25 ? 0.45 : 1.0;
+          const dullFactor = playerRuntime.bladeDurability < 25 ? 0.32 : 1.0;
           const speedKmh = playerRuntime.speed * 3.6;
-          const rawDmg = Math.round((260 + speedKmh * loadoutSpec.speedDamageScale) * dullFactor);
-          const isCrit = speedKmh >= 58 && dullFactor >= 1.0;
+          const speedMult = playerRuntime.shifterActive ? 1.45 : speedKmh < 32 ? 0.62 : 1.0;
+          const rawDmg = Math.round((120 + speedKmh * loadoutSpec.speedDamageScale) * dullFactor * speedMult);
+          const isCrit = speedKmh >= 75 && dullFactor >= 1.0;
 
           let hitAny = false;
           for (const t of liveTitans) {
             if (t.state === 'dead' || t.state === 'dying') continue;
-            const range = t.kind === 'colossal' ? COMBAT_CONFIG.slashRange + 4.5 : COMBAT_CONFIG.slashRange;
+            const range = t.kind === 'colossal' ? COMBAT_CONFIG.slashRange + 3.5 : COMBAT_CONFIG.slashRange;
             const dNape = playerRuntime.chestPosition.distanceTo(t.napeWorld);
             const dEyes = playerRuntime.chestPosition.distanceTo(t.eyesWorld);
             const dAnkles = playerRuntime.chestPosition.distanceTo(t.anklesWorld);
             const dTorso = playerRuntime.chestPosition.distanceTo(t.torsoWorld);
 
-            if (dNape <= t.napeRadius + range) {
+            // Check horizontal approach angle: canon nape cuts require swinging BEHIND the Titan (not straight at its face!)
+            const vx = playerRuntime.chestPosition.x - t.position.x;
+            const vz = playerRuntime.chestPosition.z - t.position.z;
+            const vLen = Math.hypot(vx, vz) || 1;
+            const frontDot = (vx * Math.sin(t.yaw) + vz * Math.cos(t.yaw)) / vLen;
+            const isVulnerable =
+              t.blindTimer > 0 || t.crippleTimer > 0 || t.state === 'staggered' || t.state === 'exposed';
+            const canHitNape =
+              playerRuntime.shifterActive ||
+              t.kind === 'colossal' ||
+              isVulnerable ||
+              frontDot <= 0.35;
+
+            if (dNape <= t.napeRadius + range && canHitNape) {
               hitAny = true;
               // Armored Titan deflects blades until armor is broken by Thunder Spears!
               if (t.kind === 'armored' && !t.armorBroken) {
-                const chip = Math.round(rawDmg * 0.25);
+                const chip = Math.round(rawDmg * 0.2);
                 t.hp = Math.max(0, t.hp - chip);
+                t.regenCooldown = 3.8;
                 spawnDamagePopup(t.napeWorld, `${chip}`, '#CFC7B8', 'ARMOR! [USE V]');
                 soundEngine.playAnchorImpact();
                 triggerSparkBurst(t.napeWorld, new THREE.Vector3(0, 1, 0), '#FFE8A0');
                 playerRuntime.bladeDurability = Math.max(0, playerRuntime.bladeDurability - 16);
                 break;
               }
-              const dmg = isCrit ? Math.round(rawDmg * loadoutSpec.critMultiplier) : rawDmg;
+              const isRearClean =
+                playerRuntime.shifterActive || t.kind === 'colossal' || isVulnerable || frontDot <= -0.15;
+              const angleMult = isRearClean ? 1.0 : 0.55;
+              const appliedCrit = isCrit && isRearClean;
+              const dmg = Math.round(
+                (appliedCrit ? rawDmg * loadoutSpec.critMultiplier : rawDmg) * angleMult,
+              );
               t.hp = Math.max(0, t.hp - dmg);
+              t.regenCooldown = 3.8;
+              if (!isRearClean) {
+                playerRuntime.bladeDurability = Math.max(0, playerRuntime.bladeDurability - 10);
+              }
               const trickTag =
-                wallRunActive.current
-                  ? 'WALL-RUN KILL!'
-                  : _pos.z > 430
-                    ? 'FOREST SLING!'
-                    : t.blindTimer > 0
-                      ? 'BLIND EXEC!'
-                      : isCrit
-                        ? 'CRIT!'
-                        : t.kind === 'colossal' && t.hp > 0
-                          ? 'NAPE CUT'
-                          : undefined;
+                !isRearClean
+                  ? 'GLANCING!'
+                  : speedKmh < 32 && !playerRuntime.shifterActive
+                    ? 'WEAK CUT!'
+                    : wallRunActive.current
+                      ? 'WALL-RUN KILL!'
+                      : _pos.z > 430
+                        ? 'FOREST SLING!'
+                        : t.blindTimer > 0
+                          ? 'BLIND EXEC!'
+                          : appliedCrit
+                            ? 'CRIT!'
+                            : t.kind === 'colossal' && t.hp > 0
+                              ? 'NAPE CUT'
+                              : t.hp > 0
+                                ? `${Math.round((t.hp / t.maxHp) * 100)}% HP`
+                                : undefined;
               spawnDamagePopup(
                 t.napeWorld,
                 `${dmg}`,
-                isCrit ? '#FFE08A' : '#FFF4DC',
+                appliedCrit ? '#FFE08A' : isRearClean ? '#FFF4DC' : '#CFC7B8',
                 trickTag,
               );
-              triggerSparkBurst(t.napeWorld, new THREE.Vector3(0, 1, 0), isCrit ? '#FFE08A' : '#FFF0C8');
+              triggerSparkBurst(t.napeWorld, new THREE.Vector3(0, 1, 0), appliedCrit ? '#FFE08A' : '#FFF0C8');
               triggerSteamBurst(t.napeWorld, t.height * 0.28, t.kind === 'colossal' ? 16 : 12);
 
               if (t.hp <= 0) {
                 t.state = 'dying';
                 t.stateTimer = 0;
                 t.deathProgress = 0;
-                store.addKill(TITAN_SPECS[t.kind].scoreValue + Math.round(speedKmh * 8), isCrit);
+                store.addKill(TITAN_SPECS[t.kind].scoreValue + Math.round(speedKmh * 8), appliedCrit);
                 soundEngine.playNapeKill();
                 playerRuntime.cameraShake = Math.max(playerRuntime.cameraShake, 0.9);
                 playerRuntime.killFlash = 1.0;
                 playerRuntime.hitstopTimer = COMBAT_CONFIG.hitstopDuration;
-                playerRuntime.gas = Math.min(playerRuntime.maxGas, playerRuntime.gas + 16);
+                playerRuntime.gas = Math.min(playerRuntime.maxGas, playerRuntime.gas + 6);
                 gasBurstRef.current.gas = playerRuntime.gas;
                 if (!playerRuntime.shifterActive) {
-                  playerRuntime.shifterRage = Math.min(100, playerRuntime.shifterRage + (isCrit ? 48 : 34));
+                  playerRuntime.shifterRage = Math.min(100, playerRuntime.shifterRage + (appliedCrit ? 32 : 22));
                   store.setShifterHud(playerRuntime.shifterRage, false);
                 }
               } else {
                 soundEngine.playAnchorImpact();
                 playerRuntime.cameraShake = Math.max(playerRuntime.cameraShake, 0.45);
-                if (t.kind !== 'colossal') {
+                if (t.kind !== 'colossal' && isRearClean && speedKmh >= 42) {
                   t.state = 'staggered';
                   t.stateTimer = 0;
                 }
               }
               break;
-            } else if (t.kind !== 'colossal' && dEyes <= t.height * 0.12 + range * 0.85) {
-              t.blindTimer = 3.5;
+            } else if (t.kind !== 'colossal' && dEyes <= t.height * 0.12 + range * 0.9) {
+              t.blindTimer = 2.8;
               t.state = 'blinded';
               t.stateTimer = 0;
               hitAny = true;
@@ -576,7 +657,7 @@ export function PlayerController() {
               triggerSteamBurst(t.eyesWorld, t.height * 0.22, 8);
               break;
             } else if (t.kind !== 'colossal' && dAnkles <= t.radius + range * 0.9 && _pos.y < 6.0) {
-              t.crippleTimer = 5.0;
+              t.crippleTimer = 3.6;
               t.state = 'crippled';
               t.stateTimer = 0;
               hitAny = true;
@@ -679,31 +760,43 @@ export function PlayerController() {
     }
     store.setNearDepotName(nearDepot);
 
-    // 3e. Player-Fired Wall-Top Cannons on the 50m crest [E]!
+    // 3e. Player-Fired Wall-Top Cannons on the 50m crest [E]! (Decoupled from sword cooldown!)
     let nearCannon = -1;
-    if (_pos.y >= 46) {
+    if (_pos.y >= 46.5) {
       for (let ci = 0; ci < CITY_LAYOUT.cannons.length; ci++) {
         const cn = CITY_LAYOUT.cannons[ci];
-        if (Math.hypot(_pos.x - cn.x, _pos.z - cn.z) < 8.5) {
+        if (Math.hypot(_pos.x - cn.x, _pos.z - cn.z) < 9.5) {
           nearCannon = ci;
-          if (inputState.refillHeld && playerRuntime.slashCooldown <= 0) {
-            playerRuntime.slashCooldown = 1.6;
+          if (inputState.refillHeld && playerRuntime.cannonCooldown <= 0) {
+            playerRuntime.cannonCooldown = 1.15;
+            const muzzle = new THREE.Vector3(cn.x, cn.y + 1.85, cn.z).addScaledVector(_camForward, 3.2);
             playerRuntime.projectileQueue.push({
               kind: 'cannon',
-              origin: new THREE.Vector3(cn.x, cn.y + 1.8, cn.z).addScaledVector(_camForward, 3.0),
-              direction: _camForward.clone().add(new THREE.Vector3(0, 0.14, 0)).normalize(),
-              speed: 108,
+              origin: muzzle,
+              direction: _camForward.clone().normalize(),
+              speed: 122,
             });
             soundEngine.playGasBurst();
-            soundEngine.playTitanStep(1.0, 2.0);
-            triggerSteamBurst(new THREE.Vector3(cn.x, cn.y + 1.8, cn.z), 3.0, 10);
-            playerRuntime.cameraShake = Math.max(playerRuntime.cameraShake, 1.0);
+            soundEngine.playTitanStep(1.0, 2.2);
+            triggerSteamBurst(muzzle, 3.6, 12);
+            triggerSparkBurst(muzzle, _camForward.clone(), '#FFE08A');
+            playerRuntime.cameraShake = Math.max(playerRuntime.cameraShake, 1.15);
           }
           break;
         }
       }
     }
     store.setNearCannonIdx(nearCannon);
+
+    // Also allow pressing [E] right beside a parked horse to mount it (when not at depot/cannon)
+    if (nearHorse && !nearDepot && nearCannon < 0 && !playerRuntime.onHorse && inputState.refillHeld && !playerRuntime.shifterActive) {
+      nearHorse.mounted = true;
+      playerRuntime.onHorse = true;
+      releaseHook(playerRuntime.hooks.left);
+      releaseHook(playerRuntime.hooks.right);
+      store.setHorseHud(true, nearHorse.hp, nearHorse.maxHp, null);
+      soundEngine.playJump();
+    }
     if (inputState.leftReleaseQueued) {
       inputState.leftReleaseQueued = false;
       if (playerRuntime.hooks.left.attached) soundEngine.playHookRelease();
@@ -822,8 +915,9 @@ export function PlayerController() {
     }
 
     // 6. Apply locomotion (Horse Gallop / Attack Titan / Ground / Free Air / Wall Run / Swing)
-    if (isGrounded && playerRuntime.onHorse && !anyHookAttached && !jumpedThisFrame) {
-      const horseSpeed = 28.5;
+    const mountedHorse = getMountedHorse();
+    if (isGrounded && playerRuntime.onHorse && mountedHorse && !anyHookAttached && !jumpedThisFrame) {
+      const horseSpeed = 28.5 * mountedHorse.speedBonus;
       _vel.x = THREE.MathUtils.lerp(_vel.x, _wishDir.x * horseSpeed, Math.min(1, dt * 6.5));
       _vel.z = THREE.MathUtils.lerp(_vel.z, _wishDir.z * horseSpeed, Math.min(1, dt * 6.5));
     } else if (isGrounded && playerRuntime.shifterActive && !jumpedThisFrame) {
@@ -836,10 +930,16 @@ export function PlayerController() {
       applyAirMovement(_vel, _wishDir, dt);
     }
 
-    // Dismount horse seamlessly when firing a hook mid-gallop!
+    // Dismount horse seamlessly when firing a hook mid-gallop — horse stays parked there!
     if (playerRuntime.onHorse && anyHookAttached) {
+      const mh = getMountedHorse();
+      if (mh) {
+        mh.mounted = false;
+        mh.position.set(_pos.x, Math.max(0, _pos.y - 0.9), _pos.z);
+        mh.yaw = playerRuntime.characterYaw;
+      }
       playerRuntime.onHorse = false;
-      store.setHorseHud(false);
+      store.setHorseHud(false, mh?.hp ?? 100, mh?.maxHp ?? 100, null);
     }
 
     // Canal water skim splash particles when flying fast (<2.5m) over the river!

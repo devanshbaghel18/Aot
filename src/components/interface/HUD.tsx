@@ -30,6 +30,9 @@ export function HUD() {
   const grabProgress = useGameStore((s) => s.grabProgress);
   const buddyCooldown = useGameStore((s) => s.buddyCooldown);
   const onHorse = useGameStore((s) => s.onHorse);
+  const horseHp = useGameStore((s) => s.horseHp);
+  const horseMaxHp = useGameStore((s) => s.horseMaxHp);
+  const nearHorseName = useGameStore((s) => s.nearHorseName);
   const shifterRage = useGameStore((s) => s.shifterRage);
   const shifterActive = useGameStore((s) => s.shifterActive);
   const ringIdx = useGameStore((s) => s.ringIdx);
@@ -214,6 +217,7 @@ export function HUD() {
           for (const st of CITY_LAYOUT.supplyStations) {
             plotPoint(st.x, st.z, '#6CC9D8', 3.1);
           }
+          plotPoint(CITY_LAYOUT.stableBarn.x, CITY_LAYOUT.stableBarn.z, '#DFB86B', 3.4);
 
           for (const t of liveTitans) {
             if (t.state === 'dead' || t.state === 'dying') continue;
@@ -427,6 +431,11 @@ export function HUD() {
           50m Wall Cannon · Press <b className="text-[#FFFFFF]">E</b> to Fire
         </div>
       )}
+      {nearHorseName && !onHorse && !nearDepotName && nearCannonIdx < 0 && !grabbedActive && (
+        <div className="fixed bottom-24 left-1/2 -translate-x-1/2 px-5 py-2 rounded-full bg-[#251C14]/90 border border-[#DFB86B] text-[#F5DFB0] font-mono text-[11px] tracking-[0.16em] uppercase shadow-xl">
+          {nearHorseName} · Press <b className="text-[#FFFFFF]">H / E</b> to Mount
+        </div>
+      )}
 
       {/* Dramatic Titan Grab Escape QTE Overlay! */}
       {grabbedActive && (
@@ -478,8 +487,8 @@ export function HUD() {
           <span className={`px-1.5 py-0.5 rounded bg-[#20292F]/80 ${buddyCooldown > 0 ? 'text-[#E8DFCA]/45' : 'text-[#8CE2F2]'}`}>
             [B] {buddyCooldown > 0 ? `${Math.ceil(buddyCooldown)}s` : 'SQUAD'}
           </span>
-          <span className={`px-1.5 py-0.5 rounded bg-[#20292F]/80 ${onHorse ? 'text-[#4AD67D] font-bold' : 'text-[#DFB86B]'}`}>
-            [H] {onHorse ? 'HORSE' : 'MOUNT'}
+          <span className={`px-1.5 py-0.5 rounded bg-[#20292F]/80 ${onHorse ? 'text-[#4AD67D] font-bold' : nearHorseName ? 'text-[#FFE08A]' : 'text-[#DFB86B]/70'}`}>
+            [H] {onHorse ? `HORSE ${Math.round((horseHp / Math.max(1, horseMaxHp)) * 100)}%` : 'STABLE'}
           </span>
         </div>
 

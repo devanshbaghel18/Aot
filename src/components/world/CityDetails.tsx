@@ -29,6 +29,84 @@ export function CityDetails() {
     [],
   );
 
+  // Procedural organic leaf-dappled foliage & rough bark maps (kills Lego green-ball/cone look!)
+  const { foliageGeo, pineGeo, foliageMap, foliageBump, barkMap } = useMemo(() => {
+    const fGeo = new THREE.IcosahedronGeometry(2.15, 2);
+    const pos = fGeo.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      const z = pos.getZ(i);
+      const n = 1 + Math.sin(x * 2.1 + y * 1.7) * 0.16 + Math.cos(z * 2.4 - x * 1.5) * 0.12;
+      pos.setXYZ(i, x * n, y * n * 0.88, z * n);
+    }
+    fGeo.computeVertexNormals();
+
+    const pGeo = new THREE.ConeGeometry(2.45, 4.1, 10, 2);
+    const pPos = pGeo.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < pPos.count; i++) {
+      const x = pPos.getX(i);
+      const y = pPos.getY(i);
+      const z = pPos.getZ(i);
+      const n = 1 + Math.sin(Math.atan2(z, x) * 5 + y * 1.4) * 0.14;
+      pPos.setXYZ(i, x * n, y, z * n);
+    }
+    pGeo.computeVertexNormals();
+
+    const fc = document.createElement('canvas');
+    fc.width = fc.height = 256;
+    const fCtx = fc.getContext('2d')!;
+    const fb = document.createElement('canvas');
+    fb.width = fb.height = 256;
+    const fbCtx = fb.getContext('2d')!;
+    fCtx.fillStyle = '#33482C';
+    fCtx.fillRect(0, 0, 256, 256);
+    fbCtx.fillStyle = '#606060';
+    fbCtx.fillRect(0, 0, 256, 256);
+    let s = 31415;
+    const rand = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+    for (let i = 0; i < 650; i++) {
+      const lx = rand() * 256;
+      const ly = rand() * 256;
+      const lr = 4 + rand() * 9;
+      fCtx.fillStyle = rand() > 0.5 ? `rgba(${72 + Math.floor(rand() * 32)}, ${98 + Math.floor(rand() * 36)}, ${52 + Math.floor(rand() * 24)}, 0.72)` : `rgba(34, 48, 28, 0.75)`;
+      fCtx.beginPath();
+      fCtx.ellipse(lx, ly, lr, lr * 0.58, rand() * Math.PI, 0, Math.PI * 2);
+      fCtx.fill();
+      const bv = Math.floor(75 + rand() * 145);
+      fbCtx.fillStyle = `rgb(${bv},${bv},${bv})`;
+      fbCtx.beginPath();
+      fbCtx.arc(lx, ly, lr * 0.75, 0, Math.PI * 2);
+      fbCtx.fill();
+    }
+    const fMap = new THREE.CanvasTexture(fc);
+    fMap.colorSpace = THREE.SRGBColorSpace;
+    fMap.wrapS = fMap.wrapT = THREE.RepeatWrapping;
+    const fBump = new THREE.CanvasTexture(fb);
+    fBump.wrapS = fBump.wrapT = THREE.RepeatWrapping;
+
+    const bc = document.createElement('canvas');
+    bc.width = bc.height = 128;
+    const bCtx = bc.getContext('2d')!;
+    bCtx.fillStyle = '#4B3A2C';
+    bCtx.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 90; i++) {
+      bCtx.fillStyle = rand() > 0.5 ? 'rgba(32,24,18,0.45)' : 'rgba(98,78,58,0.28)';
+      bCtx.fillRect(rand() * 128, 0, 2 + rand() * 4, 128);
+    }
+    const bMap = new THREE.CanvasTexture(bc);
+    bMap.colorSpace = THREE.SRGBColorSpace;
+    return { foliageGeo: fGeo, pineGeo: pGeo, foliageMap: fMap, foliageBump: fBump, barkMap: bMap };
+  }, []);
+
+  useEffect(() => () => {
+    foliageGeo.dispose();
+    pineGeo.dispose();
+    foliageMap.dispose();
+    foliageBump.dispose();
+    barkMap.dispose();
+  }, [foliageGeo, pineGeo, foliageMap, foliageBump, barkMap]);
+
   // Populate multi-tier instanced tree & streetlamp transforms once
   useEffect(() => {
     const allTrees = CITY_LAYOUT.trees;
@@ -119,41 +197,36 @@ export function CityDetails() {
 
   return (
     <group name="city-details">
-      <instancedMesh ref={trunkRef} args={[undefined, undefined, CITY_LAYOUT.trees.length]} receiveShadow>
-        <cylinderGeometry args={[0.24, 0.48, 4.0, 6]} />
-        <meshStandardMaterial color="#453528" roughness={0.96} />
+      <instancedMesh ref={trunkRef} args={[undefined, undefined, CITY_LAYOUT.trees.length]} receiveShadow frustumCulled={false}>
+        <cylinderGeometry args={[0.24, 0.52, 4.0, 8]} />
+        <meshStandardMaterial map={barkMap} color="#6B5644" roughness={0.95} />
       </instancedMesh>
 
-      {/* 3-tier layered conifer pines (no redundant shadow passes on inner/top tiers) */}
-      <instancedMesh ref={pineLowRef} args={[undefined, undefined, pineTrees.length]} receiveShadow>
-        <coneGeometry args={[2.5, 4.2, 6]} />
-        <meshStandardMaterial color="#2D422E" roughness={0.94} />
+      {/* Organic serrated multi-tier conifer pines */}
+      <instancedMesh ref={pineLowRef} args={[pineGeo, undefined, pineTrees.length]} receiveShadow frustumCulled={false}>
+        <meshStandardMaterial map={foliageMap} bumpMap={foliageBump} bumpScale={0.18} color="#8CA086" roughness={0.94} />
       </instancedMesh>
-      <instancedMesh ref={pineMidRef} args={[undefined, undefined, pineTrees.length]}>
-        <coneGeometry args={[2.2, 3.8, 6]} />
-        <meshStandardMaterial color="#344B34" roughness={0.92} />
+      <instancedMesh ref={pineMidRef} args={[pineGeo, undefined, pineTrees.length]} frustumCulled={false}>
+        <meshStandardMaterial map={foliageMap} bumpMap={foliageBump} bumpScale={0.16} color="#9BB094" roughness={0.92} />
       </instancedMesh>
-      <instancedMesh ref={pineTopRef} args={[undefined, undefined, pineTrees.length]}>
-        <coneGeometry args={[1.8, 3.4, 5]} />
-        <meshStandardMaterial color="#3B553B" roughness={0.9} />
+      <instancedMesh ref={pineTopRef} args={[pineGeo, undefined, pineTrees.length]} frustumCulled={false}>
+        <meshStandardMaterial map={foliageMap} bumpMap={foliageBump} bumpScale={0.14} color="#AABEA2" roughness={0.9} />
       </instancedMesh>
 
-      {/* Organic 2-cluster broadleaf trees (smooth icosahedron silhouettes, no harsh rock facets!) */}
-      <instancedMesh ref={broadMainRef} args={[undefined, undefined, broadTrees.length]} receiveShadow>
-        <icosahedronGeometry args={[2.35, 1]} />
-        <meshStandardMaterial color="#3F5635" roughness={0.92} />
+      {/* Irregular organic leaf-dappled broadleaf canopies */}
+      <instancedMesh ref={broadMainRef} args={[foliageGeo, undefined, broadTrees.length]} receiveShadow frustumCulled={false}>
+        <meshStandardMaterial map={foliageMap} bumpMap={foliageBump} bumpScale={0.22} color="#B4C49F" roughness={0.92} />
       </instancedMesh>
-      <instancedMesh ref={broadSubRef} args={[undefined, undefined, broadTrees.length]}>
-        <icosahedronGeometry args={[1.95, 1]} />
-        <meshStandardMaterial color="#4B663E" roughness={0.9} />
+      <instancedMesh ref={broadSubRef} args={[foliageGeo, undefined, broadTrees.length]} frustumCulled={false}>
+        <meshStandardMaterial map={foliageMap} bumpMap={foliageBump} bumpScale={0.2} color="#C4D4AB" roughness={0.9} />
       </instancedMesh>
 
       {/* Street lamps */}
-      <instancedMesh ref={lampPostRef} args={[undefined, undefined, CITY_LAYOUT.lamps.length]}>
+      <instancedMesh ref={lampPostRef} args={[undefined, undefined, CITY_LAYOUT.lamps.length]} frustumCulled={false}>
         <cylinderGeometry args={[0.09, 0.14, 4.3, 5]} />
         <meshStandardMaterial color="#262A2E" roughness={0.55} metalness={0.72} />
       </instancedMesh>
-      <instancedMesh ref={lampBulbRef} args={[undefined, undefined, CITY_LAYOUT.lamps.length]}>
+      <instancedMesh ref={lampBulbRef} args={[undefined, undefined, CITY_LAYOUT.lamps.length]} frustumCulled={false}>
         <sphereGeometry args={[0.21, 8, 8]} />
         <meshStandardMaterial color="#F2E4C4" emissive="#D49A4A" emissiveIntensity={1.25} />
       </instancedMesh>

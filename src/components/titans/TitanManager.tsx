@@ -63,7 +63,8 @@ function createTitan(kind: TitanClass, x: number, z: number): LiveTitan {
     torsoWorld: new THREE.Vector3(),
     eyesWorld: new THREE.Vector3(),
     anklesWorld: new THREE.Vector3(),
-    napeRadius: kind === 'colossal' ? 6.2 : fixedSize ? 3.1 : Math.max(1.65, height * 0.175),
+    napeRadius: kind === 'colossal' ? 5.4 : fixedSize ? 2.4 : Math.max(1.25, height * 0.125),
+    regenCooldown: 0,
     deathProgress: 0,
   };
   updateTitanHitboxes(titan);

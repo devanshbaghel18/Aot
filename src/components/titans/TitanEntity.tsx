@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { LiveTitan } from '../../systems/titans/titanTypes';
 import { ColossalModel, type ColossalPoseRefs } from './ColossalModel';
-import { ArmoredModel, BeastModel } from './ShifterModels';
+import { ArmoredModel, BeastModel, type ShifterPoseRefs } from './ShifterModels';
 import { getPooledPureMaterial, getTitanMaterials } from './TitanMaterials';
 import { ContactShadow } from '../character/ContactShadow';
 
@@ -19,8 +19,9 @@ export function TitanEntity({ titan }: { titan: LiveTitan }) {
   const rightLegRef = useRef<THREE.Group>(null);
   const leftArmRef = useRef<THREE.Group>(null);
   const rightArmRef = useRef<THREE.Group>(null);
-  const napeRef = useRef<THREE.Mesh>(null);
+  const jawRef = useRef<THREE.Group>(null);
   const colossalPoseRef = useRef<ColossalPoseRefs>({});
+  const shifterPoseRef = useRef<ShifterPoseRefs>({});
 
   const mats = useMemo(() => getTitanMaterials(), []);
   const skinMat = useMemo(() => getPooledPureMaterial(titan.skin, 0.68), [titan.skin]);
@@ -84,6 +85,79 @@ export function TitanEntity({ titan }: { titan: LiveTitan }) {
         const lSwing = titan.velocity.lengthSq() > 0.2 ? Math.sin(titan.stridePhase) * 0.24 : 0;
         pr.leftLeg.rotation.x = lSwing;
         pr.rightLeg.rotation.x = -lSwing;
+      }
+      return;
+    }
+
+    // ── Live Armored & Beast Shifter Animation (legs, arms, rush lean, throw windup!) ──
+    if (titan.kind === 'armored' || titan.kind === 'beast') {
+      const p = titan.deathProgress;
+      const s = titan.state === 'dying' ? titan.height * Math.max(0.18, 1 - p * 0.6) : titan.height;
+      root.scale.setScalar(s);
+      const pr = shifterPoseRef.current;
+      const isRushing = titan.state === 'bull_rush';
+      const isMoving = titan.state === 'wander' || titan.state === 'chase' || isRushing;
+      const swingAmt = isMoving ? Math.sin(titan.stridePhase) * (isRushing ? 0.85 : 0.56) : 0;
+
+      if (pr.leftLeg && pr.rightLeg) {
+        if (titan.state === 'crippled') {
+          pr.leftLeg.rotation.x = -0.95;
+          pr.rightLeg.rotation.x = -0.65;
+        } else {
+          pr.leftLeg.rotation.x = swingAmt;
+          pr.rightLeg.rotation.x = -swingAmt;
+        }
+      }
+      if (pr.body) {
+        let lean = titan.kind === 'beast' ? 0.16 : 0.05;
+        if (isRushing) lean = 0.52;
+        else if (titan.state === 'chase') lean = titan.kind === 'armored' ? 0.22 : 0.24;
+        else if (titan.state === 'windup') lean = -0.18;
+        else if (titan.state === 'attack') lean = 0.28;
+        else if (titan.state === 'boulder_throw') lean = titan.stateTimer < 0.7 ? -0.3 : 0.34;
+        else if (titan.state === 'staggered' || titan.state === 'blinded') lean = -0.22;
+        else if (titan.state === 'dying') lean = p * 1.15;
+        pr.body.rotation.x = THREE.MathUtils.lerp(pr.body.rotation.x, lean, 0.2);
+        pr.body.rotation.z = isMoving ? Math.sin(titan.stridePhase) * (isRushing ? 0.09 : 0.045) : 0;
+      }
+      if (pr.leftArm && pr.rightArm) {
+        if (titan.state === 'blinded') {
+          pr.leftArm.rotation.x = -2.35;
+          pr.rightArm.rotation.x = -2.35;
+          pr.leftArm.rotation.z = -0.35;
+          pr.rightArm.rotation.z = 0.35;
+        } else if (isRushing) {
+          // Armored football shoulder-tackle charge!
+          pr.leftArm.rotation.x = -0.65;
+          pr.rightArm.rotation.x = -0.65;
+          pr.leftArm.rotation.z = 0.45;
+          pr.rightArm.rotation.z = -0.45;
+        } else if (titan.state === 'boulder_throw') {
+          if (titan.stateTimer < 0.7) {
+            pr.rightArm.rotation.x = -2.3;
+            pr.rightArm.rotation.z = -0.4;
+            pr.leftArm.rotation.x = -0.65;
+          } else {
+            pr.rightArm.rotation.x = -0.15;
+            pr.rightArm.rotation.z = 0.2;
+            pr.leftArm.rotation.x = 0.25;
+          }
+        } else if (titan.state === 'windup') {
+          pr.rightArm.rotation.x = -2.0;
+          pr.rightArm.rotation.z = -0.4;
+          pr.leftArm.rotation.x = -0.8;
+        } else if (titan.state === 'attack') {
+          pr.rightArm.rotation.x = -0.35 + titan.stateTimer * 2.5;
+          pr.leftArm.rotation.x = -0.4 + titan.stateTimer * 1.4;
+        } else {
+          pr.leftArm.rotation.x = -swingAmt * 0.68;
+          pr.rightArm.rotation.x = swingAmt * 0.68;
+          pr.leftArm.rotation.z = 0.1;
+          pr.rightArm.rotation.z = -0.1;
+        }
+      }
+      if (pr.head) {
+        pr.head.rotation.x = isRushing ? -0.36 : titan.state === 'blinded' ? -0.15 : 0.06;
       }
       return;
     }
@@ -188,14 +262,16 @@ export function TitanEntity({ titan }: { titan: LiveTitan }) {
       }
     }
 
-    if (napeRef.current) {
-      const m = napeRef.current.material as THREE.MeshStandardMaterial;
-      m.emissiveIntensity =
-        titan.state === 'crippled' || titan.state === 'blinded'
-          ? 0.92
-          : titan.state === 'windup'
-            ? 0.55
-            : 0.22;
+    if (jawRef.current) {
+      const openAmt =
+        titan.state === 'attack' || titan.state === 'windup'
+          ? 0.62
+          : titan.state === 'alert' || titan.state === 'blinded'
+            ? 0.54
+            : titan.state === 'chase'
+              ? 0.24 + Math.abs(Math.sin(stride * 1.4)) * 0.22
+              : 0.08;
+      jawRef.current.rotation.x = THREE.MathUtils.lerp(jawRef.current.rotation.x, openAmt, 0.22);
     }
   });
 
@@ -215,7 +291,8 @@ export function TitanEntity({ titan }: { titan: LiveTitan }) {
   if (titan.kind === 'armored') {
     return (
       <group ref={rootRef} scale={titan.height} name={`titan-armored-${titan.id}`}>
-        <ArmoredModel armorBroken={Boolean(titan.armorBroken)} />
+        <ContactShadow radius={0.34} y={0.008} opacity={0.6} />
+        <ArmoredModel armorBroken={Boolean(titan.armorBroken)} poseRef={shifterPoseRef} />
       </group>
     );
   }
@@ -223,7 +300,8 @@ export function TitanEntity({ titan }: { titan: LiveTitan }) {
   if (titan.kind === 'beast') {
     return (
       <group ref={rootRef} scale={titan.height} name={`titan-beast-${titan.id}`}>
-        <BeastModel />
+        <ContactShadow radius={0.36} y={0.008} opacity={0.6} />
+        <BeastModel poseRef={shifterPoseRef} />
       </group>
     );
   }
@@ -234,119 +312,171 @@ export function TitanEntity({ titan }: { titan: LiveTitan }) {
     <group ref={rootRef} scale={titan.height} name={`titan-${titan.id}`}>
       {/* Grounded contact shadow disc (cheap grounding even when real shadows are off) */}
       <ContactShadow radius={0.32} y={0.008} opacity={0.55} />
-      {/* Articulated Organic Capsule Legs */}
-      <group ref={leftLegRef} position={[-0.088, 0.46, 0]}>
-        <mesh position={[0, -0.12, 0]} material={skinMat} castShadow>
-          <capsuleGeometry args={[0.049, 0.14, 5, 8]} />
+      {/* Articulated Organic Capsule Legs with knee joints, calves & arched feet */}
+      <group ref={leftLegRef} position={[-0.09, 0.46, 0]}>
+        <mesh position={[0, -0.11, 0]} scale={[1.08, 1.0, 1.05]} material={skinMat} castShadow>
+          <capsuleGeometry args={[0.052, 0.14, 6, 10]} />
         </mesh>
-        <mesh position={[0, -0.34, 0]} material={skinMat} castShadow>
-          <capsuleGeometry args={[0.04, 0.16, 5, 8]} />
+        <mesh position={[0, -0.23, 0.025]} scale={[0.92, 0.85, 0.72]} material={skinMat}>
+          <sphereGeometry args={[0.044, 8, 7]} />
+        </mesh>
+        <mesh position={[0, -0.34, -0.008]} material={skinMat} castShadow>
+          <capsuleGeometry args={[0.039, 0.16, 6, 10]} />
+        </mesh>
+        <mesh position={[0, -0.455, 0.036]} scale={[0.88, 0.42, 1.48]} material={skinMat}>
+          <sphereGeometry args={[0.046, 8, 6]} />
         </mesh>
       </group>
-      <group ref={rightLegRef} position={[0.088, 0.46, 0]}>
-        <mesh position={[0, -0.12, 0]} material={skinMat} castShadow>
-          <capsuleGeometry args={[0.049, 0.14, 5, 8]} />
+      <group ref={rightLegRef} position={[0.09, 0.46, 0]}>
+        <mesh position={[0, -0.11, 0]} scale={[1.08, 1.0, 1.05]} material={skinMat} castShadow>
+          <capsuleGeometry args={[0.052, 0.14, 6, 10]} />
         </mesh>
-        <mesh position={[0, -0.34, 0]} material={skinMat} castShadow>
-          <capsuleGeometry args={[0.04, 0.16, 5, 8]} />
+        <mesh position={[0, -0.23, 0.025]} scale={[0.92, 0.85, 0.72]} material={skinMat}>
+          <sphereGeometry args={[0.044, 8, 7]} />
+        </mesh>
+        <mesh position={[0, -0.34, -0.008]} material={skinMat} castShadow>
+          <capsuleGeometry args={[0.039, 0.16, 6, 10]} />
+        </mesh>
+        <mesh position={[0, -0.455, 0.036]} scale={[0.88, 0.42, 1.48]} material={skinMat}>
+          <sphereGeometry args={[0.046, 8, 6]} />
         </mesh>
       </group>
 
-      {/* Upper Body Pivot */}
+      {/* Upper Body Pivot — sculpted ribcage, gaunt/pot belly, trapezius & dorsal spine ridge */}
       <group ref={bodyRef} position={[0, 0.48, 0]}>
-        <mesh scale={[1.15 * titan.bellyScale, 0.78, 0.78 * titan.bellyScale]} material={muscleMat}>
-          <cylinderGeometry args={[0.125, 0.115, 0.14, 10]} />
+        <mesh scale={[1.18 * titan.bellyScale, 0.82, 0.84 * titan.bellyScale]} material={skinMat}>
+          <sphereGeometry args={[0.125, 11, 9]} />
         </mesh>
-
-        <mesh position={[0, 0.17, 0.005]} scale={[1.32, 1.0, 0.68 * titan.bellyScale]} material={skinMat} castShadow>
-          <cylinderGeometry args={[0.142, 0.104, 0.32, 11]} />
+        {/* Distended belly or lean gaunt waist */}
+        <mesh position={[0, 0.08, 0.025]} scale={[1.08 * titan.bellyScale, 0.92, 0.9 * titan.bellyScale]} material={skinMat} castShadow>
+          <sphereGeometry args={[0.118, 11, 9]} />
         </mesh>
-
-        {isAbnormal && (
-          <mesh position={[0, 0.23, 0.072]} scale={[1.1, 0.55, 0.42]} material={muscleMat}>
-            <sphereGeometry args={[0.09, 9, 8]} />
-          </mesh>
-        )}
-
-        {/* Arms (seamless capsule joints!) */}
-        <group ref={leftArmRef} position={[-0.185, 0.28, 0]} scale={[1, titan.armScale, 1]}>
-          <mesh scale={[1.0, 0.92, 0.88]} material={skinMat}>
-            <sphereGeometry args={[0.058, 8, 7]} />
-          </mesh>
-          <mesh position={[-0.015, -0.2, 0.01]} material={skinMat} castShadow>
-            <capsuleGeometry args={[0.033, 0.3, 5, 8]} />
-          </mesh>
-          <mesh position={[-0.018, -0.41, 0.015]} scale={[0.9, 1.15, 0.7]} material={muscleMat}>
-            <sphereGeometry args={[0.034, 7, 6]} />
-          </mesh>
-        </group>
-
-        <group ref={rightArmRef} position={[0.185, 0.28, 0]} scale={[1, titan.armScale, 1]}>
-          <mesh scale={[1.0, 0.92, 0.88]} material={skinMat}>
-            <sphereGeometry args={[0.058, 8, 7]} />
-          </mesh>
-          <mesh position={[0.015, -0.2, 0.01]} material={skinMat} castShadow>
-            <capsuleGeometry args={[0.033, 0.3, 5, 8]} />
-          </mesh>
-          <mesh position={[0.018, -0.41, 0.015]} scale={[0.9, 1.15, 0.7]} material={muscleMat}>
-            <sphereGeometry args={[0.034, 7, 6]} />
-          </mesh>
-        </group>
-
-        {/* Neck & Nape Weak Point Target */}
-        <mesh position={[0, 0.345, 0.008]} material={muscleMat}>
-          <cylinderGeometry args={[0.052, 0.062, 0.085, 9]} />
+        {/* Broad tapered ribcage chest */}
+        <mesh position={[0, 0.21, 0.01]} scale={[1.38, 1.0, 0.78]} material={skinMat} castShadow>
+          <sphereGeometry args={[0.125, 12, 10]} />
         </mesh>
-        <mesh ref={napeRef} position={[0, 0.355, -0.056]}>
-          <boxGeometry args={[0.072, 0.09, 0.026]} />
-          <meshStandardMaterial
-            color="#9C2E2A"
-            emissive="#E85A4A"
-            emissiveIntensity={0.22}
-            roughness={0.5}
-          />
+        {/* Sculpted trapezius sloping smoothly into neck (no block shoulders!) */}
+        <mesh position={[0, 0.3, -0.012]} scale={[1.42, 0.65, 0.78]} material={skinMat}>
+          <sphereGeometry args={[0.1, 10, 8]} />
         </mesh>
+        {/* Subtle pectoral muscles */}
+        {[-1, 1].map((side) => (
+          <mesh key={`pec-${side}`} position={[side * 0.068, 0.23, 0.068]} scale={[1.05, 0.68, 0.56]} material={skinMat}>
+            <sphereGeometry args={[0.065, 8, 7]} />
+          </mesh>
+        ))}
+        {/* Subtle spine vertebrae bumps running up the back */}
+        {[0.08, 0.14, 0.2, 0.26, 0.32].map((sy, si) => (
+          <mesh key={`sp-${si}`} position={[0, sy, -0.082]} scale={[0.55, 0.55, 0.45]} material={muscleMat}>
+            <sphereGeometry args={[0.028, 6, 5]} />
+          </mesh>
+        ))}
 
-        {/* Head (varied scale + unsettling staring eyes & wide clenched grin!) */}
-        <group ref={headRef} position={[0, 0.42, 0.015]} scale={titan.headScale}>
-          <mesh scale={[0.92, 1.14, 0.96]} material={skinMat} castShadow>
-            <sphereGeometry args={[0.072, 11, 10]} />
-          </mesh>
-          <mesh position={[0, 0.024, 0.058]} scale={[1.15, 0.42, 0.5]} material={muscleMat}>
-            <boxGeometry args={[0.088, 0.036, 0.038]} />
-          </mesh>
-          {[-1, 1].map((side) => (
-            <group key={side} position={[side * 0.026, 0.006, 0.06]}>
-              <mesh>
-                <sphereGeometry args={[0.014, 7, 7]} />
-                <meshStandardMaterial color="#1F1715" roughness={0.95} />
+        {/* Arms: rounded deltoid, biceps, tapered forearm & clawed hand with splayed fingers! */}
+        {([-1, 1] as const).map((side) => (
+          <group
+            key={`arm-${side}`}
+            ref={side === -1 ? leftArmRef : rightArmRef}
+            position={[side * 0.185, 0.275, 0]}
+            scale={[1, titan.armScale, 1]}
+          >
+            <mesh scale={[1.05, 0.92, 0.92]} material={skinMat} castShadow>
+              <sphereGeometry args={[0.056, 9, 8]} />
+            </mesh>
+            <mesh position={[side * 0.014, -0.11, 0.008]} material={skinMat} castShadow>
+              <capsuleGeometry args={[0.036, 0.14, 6, 9]} />
+            </mesh>
+            <mesh position={[side * 0.018, -0.28, 0.02]} material={skinMat} castShadow>
+              <capsuleGeometry args={[0.028, 0.16, 6, 9]} />
+            </mesh>
+            {/* Palm & 4 creepy splayed grab fingers */}
+            <group position={[side * 0.022, -0.4, 0.025]}>
+              <mesh scale={[0.92, 1.15, 0.62]} material={skinMat}>
+                <sphereGeometry args={[0.03, 7, 6]} />
               </mesh>
-              <mesh position={[0, 0, 0.009]}>
-                <sphereGeometry args={[0.0072, 7, 7]} />
-                <meshStandardMaterial color={isAbnormal ? '#FFD6A5' : '#E6DDD0'} roughness={0.4} />
-              </mesh>
-              <mesh position={[0, 0, 0.0145]}>
-                <sphereGeometry args={[0.0032, 6, 6]} />
-                <meshBasicMaterial color={isAbnormal ? '#7A1C1A' : '#181312'} />
-              </mesh>
+              {[-0.018, -0.006, 0.006, 0.018].map((fx, fi) => (
+                <mesh key={fi} position={[fx, -0.038, 0.01]} rotation={[0.25, 0, fx * -4]} material={skinMat}>
+                  <capsuleGeometry args={[0.0055, 0.03, 4, 5]} />
+                </mesh>
+              ))}
             </group>
-          ))}
-          <mesh position={[0, -0.044, 0.052]} scale={[0.98, 0.55, 0.65]} material={mats.mouthDark}>
-            <boxGeometry args={[0.072, 0.032, 0.038]} />
+          </group>
+        ))}
+
+        {/* Neck & Natural Flesh Nape Hollow (NO glowing red Lego box sticker!) */}
+        <mesh position={[0, 0.345, 0.005]} material={skinMat} castShadow>
+          <capsuleGeometry args={[0.05, 0.075, 6, 10]} />
+        </mesh>
+        <mesh position={[0, 0.352, -0.046]} scale={[0.95, 1.1, 0.42]} material={muscleMat}>
+          <sphereGeometry args={[0.036, 8, 7]} />
+        </mesh>
+
+        {/* Uncanny Isayama Head: sculpted cheekbones, deep orbits, staring asymmetric eyes, hinged snarling jaw & layered unruly hair */}
+        <group ref={headRef} position={[0, 0.428, 0.018]} scale={titan.headScale}>
+          {/* Upper cranium */}
+          <mesh scale={[0.94, 1.08, 0.98]} material={skinMat} castShadow>
+            <sphereGeometry args={[0.072, 12, 10]} />
           </mesh>
-          <mesh position={[0, -0.041, 0.066]} material={mats.bone}>
-            <boxGeometry args={[0.058, 0.014, 0.009]} />
+          {/* Prominent brow & nose ridge */}
+          <mesh position={[0, 0.026, 0.056]} scale={[1.18, 0.36, 0.44]} material={skinMat}>
+            <sphereGeometry args={[0.048, 8, 6]} />
           </mesh>
+          <mesh position={[0, -0.002, 0.07]} scale={[0.42, 0.72, 0.56]} material={skinMat}>
+            <sphereGeometry args={[0.022, 6, 6]} />
+          </mesh>
+          {/* Sunken dark eye sockets + asymmetric staring eyes */}
+          {([-1, 1] as const).map((side) => {
+            const asym = side === -1 && isAbnormal ? 1.18 : 1.0;
+            return (
+              <group key={side} position={[side * 0.026, 0.008, 0.058]} scale={asym}>
+                <mesh>
+                  <sphereGeometry args={[0.0145, 8, 7]} />
+                  <meshStandardMaterial color="#231514" roughness={0.95} />
+                </mesh>
+                <mesh position={[0, 0, 0.0085]}>
+                  <sphereGeometry args={[0.008, 7, 7]} />
+                  <meshStandardMaterial color={isAbnormal ? '#FFE0B8' : '#ECE3D6'} roughness={0.28} />
+                </mesh>
+                <mesh position={[0, 0, 0.015]}>
+                  <sphereGeometry args={[0.003, 6, 6]} />
+                  <meshBasicMaterial color={isAbnormal ? '#7A1A18' : '#181312'} />
+                </mesh>
+              </group>
+            );
+          })}
+          {/* Dark throat cavity + upper teeth */}
+          <mesh position={[0, -0.032, 0.044]} scale={[0.92, 0.62, 0.62]} material={mats.mouthDark}>
+            <sphereGeometry args={[0.04, 8, 7]} />
+          </mesh>
+          <mesh position={[0, -0.025, 0.064]} scale={[1.0, 0.35, 0.32]} material={mats.bone}>
+            <capsuleGeometry args={[0.012, 0.042, 4, 6]} />
+          </mesh>
+          {/* Animated Hinged Lower Jaw + lower teeth! */}
+          <group ref={jawRef} position={[0, -0.024, 0.02]}>
+            <mesh position={[0, -0.026, 0.032]} scale={[0.88, 0.56, 0.92]} material={skinMat} castShadow>
+              <sphereGeometry args={[0.044, 9, 7]} />
+            </mesh>
+            <mesh position={[0, -0.014, 0.052]} scale={[0.96, 0.34, 0.3]} material={mats.bone}>
+              <capsuleGeometry args={[0.01, 0.038, 4, 6]} />
+            </mesh>
+          </group>
+          {/* Multi-clump layered unruly hair (NO rigid box back!) */}
           {titan.hasHair && (
-            <group position={[0, 0.028, -0.008]}>
-              <mesh scale={[0.98, 0.85, 1.02]}>
-                <sphereGeometry args={[0.071, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.58]} />
+            <group position={[0, 0.026, -0.008]}>
+              <mesh scale={[1.0, 0.88, 1.04]}>
+                <sphereGeometry args={[0.073, 11, 8, 0, Math.PI * 2, 0, Math.PI * 0.62]} />
                 <meshStandardMaterial color={titan.hair} roughness={0.96} />
               </mesh>
-              <mesh position={[0, -0.032, -0.056]} scale={[1.05, 1.15, 0.4]}>
-                <boxGeometry args={[0.105, 0.08, 0.045]} />
-                <meshStandardMaterial color={titan.hair} roughness={0.96} />
-              </mesh>
+              {[-0.048, -0.024, 0, 0.024, 0.048].map((hx, hi) => (
+                <mesh
+                  key={`hair-${hi}`}
+                  position={[hx, -0.026 - (hi % 2) * 0.018, -0.052]}
+                  rotation={[0.22, 0, hx * 3.5]}
+                >
+                  <coneGeometry args={[0.022, 0.095 + (hi % 2) * 0.028, 6]} />
+                  <meshStandardMaterial color={titan.hair} roughness={0.96} />
+                </mesh>
+              ))}
             </group>
           )}
         </group>
