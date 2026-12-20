@@ -189,8 +189,12 @@ export function useInputController(canvasElement: HTMLElement | null) {
 
       if (store.photoMode) return;
 
+      // Ignore the initial click that acquires pointer lock so focusing the canvas
+      // never accidentally fires an ODM hook straight into a Titan!
       if (document.pointerLockElement !== canvasElement) {
         safeRequestPointerLock(canvasElement);
+        soundEngine.unlock();
+        return;
       }
       soundEngine.unlock();
 

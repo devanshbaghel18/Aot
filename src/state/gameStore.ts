@@ -203,7 +203,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   enterWorld: (mode = 'hunt') => {
     const spec = LOADOUTS[get().loadout];
     const mods = get().modifiers;
-    const autoMood: LightingMood = mods.nightFog ? 'night' : mode === 'colossal' ? 'sunset' : get().mood;
+    const autoMood: LightingMood = mods.nightFog ? 'night' : mode === 'colossal' ? 'sunset' : 'day';
     playerRuntime.health = spec.maxHealth;
     playerRuntime.maxHealth = spec.maxHealth;
     playerRuntime.maxGas = spec.maxGas;

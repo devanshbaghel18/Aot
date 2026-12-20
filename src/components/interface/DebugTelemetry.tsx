@@ -21,7 +21,7 @@ export function DebugTelemetry() {
   if (!show) return null;
 
   return (
-    <div className="fixed top-16 left-5 z-30 pointer-events-none font-mono text-[10px] leading-relaxed bg-[#0B0E11]/88 border border-[#52A8B8]/55 text-[#E8DFCA] p-3 w-56 shadow-lg">
+    <div className="fixed top-20 left-4 z-30 pointer-events-none font-mono text-[10px] leading-relaxed bg-[#0B0E11]/94 backdrop-blur-sm border border-[#52A8B8]/60 text-[#E8DFCA] p-3 w-56 shadow-2xl rounded-lg">
       <div className="text-[#52A8B8] tracking-[0.22em] uppercase mb-1.5 border-b border-[#E8DFCA]/12 pb-1">
         Telemetry [F3]
       </div>

@@ -538,9 +538,9 @@ export function generateCityLayout(): CityLayout {
     }
   }
 
-  // Inner park trees (avoid canal & main paths)
+  // Inner park trees (clear of spawn sightline & main canal avenue!)
   const innerParks = [
-    [-26, -70], [26, -70], [-28, 72], [28, 72],
+    [-68, -42], [68, -42], [-58, 72], [58, 72],
     [-86, 48], [-96, 58], [86, -42], [96, -34],
     [-162, 134], [164, -140], [-158, -162], [166, 152],
   ];

@@ -86,19 +86,21 @@ function buildFacadeTextures(plasterHex: string, beamHex: string, stoneHex: stri
     }
   }
 
-  // Restrained, thinner aged oak timber framing (looks architectural, not comic-book thick!)
+  // Subtle weathered oak timber framing (architectural, NOT thick black comic grids!)
   ctx.fillStyle = beamHex;
-  bCtx.fillStyle = '#B8B8B8';
+  ctx.globalAlpha = 0.62;
+  bCtx.fillStyle = '#B0B0B0';
   const floors = [0, 108, 214, 316, 408];
   for (const fy of floors) {
-    ctx.fillRect(0, fy - 4, 512, 8);
-    bCtx.fillRect(0, fy - 4, 512, 8);
+    ctx.fillRect(0, fy - 2.5, 512, 5);
+    bCtx.fillRect(0, fy - 2.5, 512, 5);
   }
   const cols = [0, 128, 256, 384, 512];
   for (const cx of cols) {
-    ctx.fillRect(cx - 4, 0, 8, 412);
-    bCtx.fillRect(cx - 4, 0, 8, 412);
+    ctx.fillRect(cx - 2.5, 0, 5, 412);
+    bCtx.fillRect(cx - 2.5, 0, 5, 412);
   }
+  ctx.globalAlpha = 1.0;
 
   // Recessed shadowed windows with subtle realistic reflection (no garish glowing squares)
   for (let f = 0; f < 4; f++) {
@@ -414,11 +416,8 @@ export function createCityMaterials(): CityMaterialSet {
 
   const plazaAccent = (() => {
     const [pc, pCtx] = createCanvas(256, 256);
-    const [pb, pbCtx] = createCanvas(256, 256);
     pCtx.fillStyle = '#858077';
     pCtx.fillRect(0, 0, 256, 256);
-    pbCtx.fillStyle = '#555555';
-    pbCtx.fillRect(0, 0, 256, 256);
     let ps = 909;
     const rand = () => {
       ps = (ps * 1664525 + 1013904223) >>> 0;
@@ -437,20 +436,15 @@ export function createCityMaterials(): CityMaterialSet {
         const warm = Math.floor((rand() - 0.5) * 8);
         pCtx.fillStyle = `rgb(${lum + 4 + warm}, ${lum + warm}, ${lum - 6})`;
         pCtx.fillRect(x + 2, y + 2, cw - 4, rh - 4);
-        const bv = 148 + Math.floor((rand() - 0.5) * 44);
-        pbCtx.fillStyle = `rgb(${bv},${bv},${bv})`;
-        pbCtx.fillRect(x + 2, y + 2, cw - 4, rh - 4);
       }
     }
-    const pMap = makeTexture(pc, 8, 8, true);
-    const pBump = makeTexture(pb, 8, 8, false);
-    textures.push(pMap, pBump);
+    const pMap = makeTexture(pc, 4, 4, true);
+    textures.push(pMap);
     return new THREE.MeshStandardMaterial({
       map: pMap,
-      bumpMap: pBump,
-      bumpScale: 0.06,
-      roughness: 0.92,
-      metalness: 0.03,
+      roughness: 0.94,
+      metalness: 0.02,
+      color: '#ACA79C',
     });
   })();
 

@@ -2,8 +2,8 @@ import { useMemo } from 'react';
 import { getTitanMaterials } from './TitanMaterials';
 
 /**
- * 16m Armored Titan rig: bronze-ivory hardened plates over raw crimson muscle seams,
- * bull-rush pauldrons, armored helm jawline, glowing amber eyes.
+ * 16m Armored Titan rig: smooth organic CapsuleGeometry anatomy with zero shoulder gaps,
+ * sculpted beveled bronze-ivory plates hugging the torso, and menacing recessed amber eyes.
  */
 export function ArmoredModel({ armorBroken = false }: { armorBroken?: boolean }) {
   const mats = useMemo(() => getTitanMaterials(), []);
@@ -11,65 +11,79 @@ export function ArmoredModel({ armorBroken = false }: { armorBroken?: boolean })
 
   return (
     <group>
-      {/* Heavy armored pillar legs */}
+      {/* Heavy organic armored legs */}
       {[-1, 1].map((side) => (
         <group key={side} position={[side * 0.1, 0.46, 0]}>
           <mesh position={[0, -0.11, 0]} material={mats.colossalMuscleDark} castShadow>
-            <cylinderGeometry args={[0.062, 0.056, 0.24, 10]} />
+            <capsuleGeometry args={[0.062, 0.14, 6, 10]} />
           </mesh>
-          {/* Hardened thigh plate */}
-          <mesh position={[0, -0.1, 0.04]} material={plateMat}>
-            <boxGeometry args={[0.092, 0.2, 0.048]} />
+          <mesh position={[0, -0.1, 0.036]} scale={[1.0, 1.0, 0.45]} material={plateMat}>
+            <capsuleGeometry args={[0.056, 0.14, 5, 8]} />
           </mesh>
-          {/* Shin greave plate */}
           <mesh position={[0, -0.34, 0]} material={mats.colossalMuscleDark} castShadow>
-            <cylinderGeometry args={[0.056, 0.048, 0.24, 10]} />
+            <capsuleGeometry args={[0.054, 0.14, 6, 10]} />
           </mesh>
-          <mesh position={[0, -0.33, 0.042]} material={plateMat}>
-            <boxGeometry args={[0.082, 0.22, 0.04]} />
+          <mesh position={[0, -0.33, 0.035]} scale={[1.0, 1.0, 0.42]} material={plateMat}>
+            <capsuleGeometry args={[0.048, 0.15, 5, 8]} />
           </mesh>
         </group>
       ))}
 
-      {/* Armored torso */}
+      {/* Sculpted muscular armored torso */}
       <group position={[0, 0.48, 0]}>
         <mesh scale={[1.26, 0.78, 0.76]} material={mats.colossalMuscleDark}>
           <cylinderGeometry args={[0.135, 0.12, 0.14, 10]} />
         </mesh>
-        <mesh position={[0, 0.17, 0]} scale={[1.38, 1.0, 0.74]} material={mats.colossalMuscle} castShadow>
-          <cylinderGeometry args={[0.155, 0.115, 0.32, 12]} />
+        <mesh position={[0, 0.17, 0]} scale={[1.36, 1.0, 0.74]} material={mats.colossalMuscle} castShadow>
+          <cylinderGeometry args={[0.152, 0.112, 0.32, 12]} />
         </mesh>
-        {/* Layered chest armor plates */}
+        {/* Sculpted rounded chest armor plates hugging the pectorals */}
         {[-1, 1].map((side) => (
-          <mesh key={side} position={[side * 0.088, 0.25, 0.085]} material={plateMat} castShadow>
-            <boxGeometry args={[0.13, 0.135, 0.055]} />
+          <mesh
+            key={side}
+            position={[side * 0.082, 0.255, 0.068]}
+            scale={[1.18, 0.72, 0.56]}
+            material={plateMat}
+            castShadow
+          >
+            <sphereGeometry args={[0.082, 10, 8]} />
           </mesh>
         ))}
-        {/* Segmented abdominal armor bands */}
-        {[0.14, 0.08].map((ay, idx) => (
-          <mesh key={idx} position={[0, ay, 0.072]} material={plateMat}>
-            <boxGeometry args={[0.18 - idx * 0.02, 0.048, 0.05]} />
+        {/* Curved abdominal armor bands */}
+        {[0.145, 0.085].map((ay, idx) => (
+          <mesh
+            key={idx}
+            position={[0, ay, 0.058]}
+            scale={[1.15 - idx * 0.08, 0.38, 0.58]}
+            material={plateMat}
+          >
+            <sphereGeometry args={[0.095, 10, 7]} />
           </mesh>
         ))}
 
-        {/* Huge armored shoulder pauldrons & forearm gauntlets */}
+        {/* Seamless armored shoulder pauldrons & capsule arms */}
         {[-1, 1].map((side) => (
-          <group key={`aarm-${side}`} position={[side * 0.225, 0.29, 0]}>
-            <mesh scale={[1.15, 0.92, 0.95]} material={plateMat} castShadow>
-              <sphereGeometry args={[0.072, 10, 8]} />
+          <group key={`aarm-${side}`} position={[side * 0.195, 0.29, 0]}>
+            <mesh scale={[1.18, 0.94, 0.98]} material={plateMat} castShadow>
+              <sphereGeometry args={[0.078, 10, 8]} />
             </mesh>
-            <mesh position={[side * 0.015, -0.15, 0.01]} material={mats.colossalMuscle} castShadow>
-              <cylinderGeometry args={[0.044, 0.036, 0.24, 9]} />
+            <mesh position={[side * 0.015, -0.14, 0.01]} material={mats.colossalMuscle} castShadow>
+              <capsuleGeometry args={[0.044, 0.18, 5, 8]} />
             </mesh>
-            <mesh position={[side * 0.02, -0.34, 0.02]} material={plateMat} castShadow>
-              <boxGeometry args={[0.078, 0.22, 0.082]} />
+            <mesh position={[side * 0.022, -0.34, 0.02]} material={plateMat} castShadow>
+              <capsuleGeometry args={[0.042, 0.18, 5, 8]} />
             </mesh>
           </group>
         ))}
 
-        {/* Vulnerable nape (exposed glowing amber-red when armorBroken!) */}
-        <mesh position={[0, 0.355, -0.075]}>
-          <boxGeometry args={[0.085, 0.095, 0.028]} />
+        {/* Trapezius collar connecting smoothly to helmet head */}
+        <mesh position={[0, 0.355, -0.01]} scale={[1.3, 0.7, 0.8]} material={mats.colossalMuscleDark}>
+          <cylinderGeometry args={[0.068, 0.125, 0.1, 10]} />
+        </mesh>
+
+        {/* Vulnerable nape (glows brightly once armorBroken!) */}
+        <mesh position={[0, 0.365, -0.075]}>
+          <boxGeometry args={[0.082, 0.092, 0.026]} />
           <meshStandardMaterial
             color={armorBroken ? '#B82C22' : '#7A6852'}
             emissive={armorBroken ? '#FF5A3D' : '#22140E'}
@@ -78,18 +92,20 @@ export function ArmoredModel({ armorBroken = false }: { armorBroken?: boolean })
           />
         </mesh>
 
-        {/* Armored helmet head + glowing amber eyes */}
-        <group position={[0, 0.425, 0.015]}>
+        {/* Armored helmet head + dark recessed brow + restrained menacing amber eyes */}
+        <group position={[0, 0.43, 0.012]}>
           <mesh scale={[0.98, 1.12, 1.04]} material={plateMat} castShadow>
             <sphereGeometry args={[0.074, 12, 10]} />
           </mesh>
-          {/* Jaw shield */}
-          <mesh position={[0, -0.038, 0.056]} material={plateMat}>
-            <boxGeometry args={[0.095, 0.045, 0.048]} />
+          <mesh position={[0, -0.036, 0.052]} scale={[1.05, 0.55, 0.6]} material={plateMat}>
+            <sphereGeometry args={[0.058, 10, 8]} />
+          </mesh>
+          <mesh position={[0, 0.014, 0.058]} scale={[1.2, 0.28, 0.38]} material={mats.mouthDark}>
+            <boxGeometry args={[0.08, 0.045, 0.04]} />
           </mesh>
           {[-1, 1].map((side) => (
-            <mesh key={side} position={[side * 0.027, 0.008, 0.068]}>
-              <boxGeometry args={[0.022, 0.012, 0.012]} />
+            <mesh key={side} position={[side * 0.024, 0.012, 0.074]}>
+              <sphereGeometry args={[0.0065, 6, 6]} />
               <meshBasicMaterial color="#FFB940" />
             </mesh>
           ))}
@@ -108,78 +124,66 @@ export function BeastModel() {
 
   return (
     <group>
-      {/* Sturdy ape-like lower legs */}
       {[-1, 1].map((side) => (
         <group key={side} position={[side * 0.115, 0.42, 0]}>
           <mesh position={[0, -0.1, 0]} material={mats.beastFur} castShadow>
-            <cylinderGeometry args={[0.065, 0.052, 0.22, 10]} />
+            <capsuleGeometry args={[0.058, 0.14, 6, 10]} />
           </mesh>
           <mesh position={[0, -0.3, 0.01]} material={mats.beastFur} castShadow>
-            <cylinderGeometry args={[0.052, 0.046, 0.22, 10]} />
+            <capsuleGeometry args={[0.048, 0.15, 6, 10]} />
           </mesh>
         </group>
       ))}
 
-      {/* Broad hunched furred body */}
       <group position={[0, 0.44, 0]}>
-        {/* Signature rounded pot-belly */}
         <mesh position={[0, 0.13, 0.03]} scale={[1.22, 1.05, 1.05]} material={mats.beastFur} castShadow>
           <sphereGeometry args={[0.165, 12, 10]} />
         </mesh>
-        {/* Broad hunched shoulders */}
         <mesh position={[0, 0.29, -0.02]} scale={[1.55, 0.85, 0.92]} material={mats.beastFur} castShadow>
           <sphereGeometry args={[0.145, 12, 10]} />
         </mesh>
 
-        {/* Extremely long throwing arms reaching down toward ankles! */}
         {[-1, 1].map((side) => (
-          <group key={`barm-${side}`} position={[side * 0.26, 0.3, 0]}>
+          <group key={`barm-${side}`} position={[side * 0.23, 0.3, 0]}>
             <mesh scale={[1.1, 1.0, 1.0]} material={mats.beastFur}>
               <sphereGeometry args={[0.072, 9, 8]} />
             </mesh>
             <mesh position={[side * 0.02, -0.19, 0.015]} material={mats.beastFur} castShadow>
-              <cylinderGeometry args={[0.048, 0.038, 0.36, 9]} />
+              <capsuleGeometry args={[0.042, 0.28, 5, 8]} />
             </mesh>
             <mesh position={[side * 0.032, -0.46, 0.03]} material={mats.beastFur} castShadow>
-              <cylinderGeometry args={[0.042, 0.03, 0.34, 9]} />
+              <capsuleGeometry args={[0.035, 0.28, 5, 8]} />
             </mesh>
-            {/* Huge throwing fist */}
-            <mesh position={[side * 0.038, -0.65, 0.04]} scale={[1.1, 1.0, 1.1]} material={mats.colossalMuscleDark}>
-              <sphereGeometry args={[0.05, 8, 8]} />
+            <mesh position={[side * 0.038, -0.64, 0.04]} scale={[1.1, 1.0, 1.1]} material={mats.colossalMuscleDark}>
+              <sphereGeometry args={[0.048, 8, 8]} />
             </mesh>
           </group>
         ))}
 
-        {/* Nape weak point nestled in fur */}
         <mesh position={[0, 0.38, -0.095]}>
           <boxGeometry args={[0.078, 0.095, 0.028]} />
           <meshStandardMaterial color="#8F2822" emissive="#E85A4A" emissiveIntensity={0.35} />
         </mesh>
 
-        {/* Ape-like head with pointed ears, beard & glowing eerie eyes */}
         <group position={[0, 0.44, 0.045]}>
           <mesh scale={[1.05, 1.0, 1.08]} material={mats.beastFur} castShadow>
             <sphereGeometry args={[0.078, 12, 10]} />
           </mesh>
-          {/* Face mask skin */}
           <mesh position={[0, 0.0, 0.052]} scale={[0.88, 0.88, 0.55]}>
             <sphereGeometry args={[0.068, 10, 8]} />
             <meshStandardMaterial color="#8E6C5A" roughness={0.78} />
           </mesh>
-          {/* Pointed ears */}
           {[-1, 1].map((side) => (
             <mesh key={side} position={[side * 0.082, 0.02, -0.01]} rotation={[0, 0, side * -0.55]} material={mats.beastFur}>
               <coneGeometry args={[0.022, 0.065, 5]} />
             </mesh>
           ))}
-          {/* Eerie red-amber eyes */}
           {[-1, 1].map((side) => (
             <mesh key={`be-${side}`} position={[side * 0.024, 0.015, 0.082]}>
-              <sphereGeometry args={[0.008, 6, 6]} />
+              <sphereGeometry args={[0.007, 6, 6]} />
               <meshBasicMaterial color="#FF9642" />
             </mesh>
           ))}
-          {/* Grinning jaw teeth */}
           <mesh position={[0, -0.032, 0.082]} material={mats.bone}>
             <boxGeometry args={[0.056, 0.012, 0.01]} />
           </mesh>

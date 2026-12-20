@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { LOADOUTS } from '../../config/loadouts';
@@ -25,23 +25,66 @@ interface ActiveProj {
   smokeAccum: number;
 }
 
+const FLARE_RGB: Record<FlareColor, [number, number, number]> = {
+  red: [0.9, 0.28, 0.24],
+  green: [0.3, 0.85, 0.5],
+  black: [0.16, 0.17, 0.19],
+};
+
 const FLARE_HEX: Record<FlareColor, string> = {
   red: '#E0483E',
   green: '#4AD67D',
-  black: '#262A2D',
+  black: '#2A2E32',
 };
+
+const PLUME_MAX = 64;
+
+function buildPlumeTexture(): THREE.CanvasTexture {
+  const size = 128;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d')!;
+  const g = ctx.createRadialGradient(size / 2, size / 2, 4, size / 2, size / 2, size / 2);
+  g.addColorStop(0, 'rgba(255,255,255,0.85)');
+  g.addColorStop(0.42, 'rgba(240,240,240,0.48)');
+  g.addColorStop(0.75, 'rgba(220,220,220,0.12)');
+  g.addColorStop(1, 'rgba(220,220,220,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, size, size);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
 
 let nextProjId = 1;
 
 /**
- * Handles Signal Flares (G), Thunder Spears (V), Wall Cannonballs (E on 50m crest),
- * and Beast Titan Boulder Volleys!
+ * Handles Signal Flares (G — soft feathered billowing smoke billboard Points!),
+ * Thunder Spears (V), Wall Cannonballs (E), and Beast Titan Boulder Volleys!
  */
 export function TacticalProjectiles() {
   const meshPoolRef = useRef<Array<THREE.Mesh | null>>([]);
-  const plumePoolRef = useRef<Array<THREE.Mesh | null>>([]);
   const projectilesRef = useRef<ActiveProj[]>([]);
-  const plumesRef = useRef<Array<{ pos: THREE.Vector3; color: string; age: number; maxAge: number; scale: number }>>([]);
+  const plumesRef = useRef<Array<{ pos: THREE.Vector3; rgb: [number, number, number]; age: number; maxAge: number }>>([]);
+
+  const plumeTex = useMemo(() => buildPlumeTexture(), []);
+  const plumePosArr = useMemo(() => new Float32Array(PLUME_MAX * 3), []);
+  const plumeColArr = useMemo(() => new Float32Array(PLUME_MAX * 3), []);
+
+  const plumeGeo = useMemo(() => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(plumePosArr, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(plumeColArr, 3));
+    return g;
+  }, [plumePosArr, plumeColArr]);
+
+  useEffect(() => {
+    return () => {
+      plumeTex.dispose();
+      plumeGeo.dispose();
+    };
+  }, [plumeTex, plumeGeo]);
 
   useFrame((_, delta) => {
     const store = useGameStore.getState();
@@ -108,14 +151,13 @@ export function TacticalProjectiles() {
         p.vel.y -= 9.5 * dt;
         p.pos.addScaledVector(p.vel, dt);
         p.smokeAccum += dt;
-        if (p.smokeAccum >= 0.055 && plumesRef.current.length < 44) {
+        if (p.smokeAccum >= 0.05 && plumesRef.current.length < PLUME_MAX) {
           p.smokeAccum = 0;
           plumesRef.current.push({
             pos: p.pos.clone(),
-            color: FLARE_HEX[p.flareColor],
+            rgb: FLARE_RGB[p.flareColor],
             age: 0,
-            maxAge: 4.2,
-            scale: 1.4,
+            maxAge: 5.5,
           });
         }
         alive.push(p);
@@ -139,13 +181,12 @@ export function TacticalProjectiles() {
         continue;
       }
 
-      // Thunder Spear / Wall Cannonball
       if (p.kind === 'cannon') p.vel.y -= 16 * dt;
       p.pos.addScaledVector(p.vel, dt);
       p.smokeAccum += dt;
-      if (p.smokeAccum >= 0.03) {
+      if (p.smokeAccum >= 0.035) {
         p.smokeAccum = 0;
-        triggerSteamBurst(p.pos, p.kind === 'cannon' ? 1.1 : 0.7, 1);
+        triggerSteamBurst(p.pos, p.kind === 'cannon' ? 1.4 : 0.9, 1);
       }
 
       let exploded = p.pos.y <= 0.5;
@@ -172,7 +213,6 @@ export function TacticalProjectiles() {
           const dist = Math.min(p.pos.distanceTo(t.napeWorld), p.pos.distanceTo(t.torsoWorld));
           if (dist <= (t.kind === 'colossal' ? blastRadius + 14 : blastRadius)) {
             const baseDmg = p.kind === 'cannon' ? 1100 : Math.round(1650 * loadoutSpec.spearDamageMult);
-            // Thunder Spears shatter Armored Titan's hardened plates!
             if (t.kind === 'armored' && !t.armorBroken && p.kind === 'spear') {
               t.armorBroken = true;
               spawnDamagePopup(t.torsoWorld, 'ARMOR SHATTERED!', '#FFE08A');
@@ -203,11 +243,30 @@ export function TacticalProjectiles() {
     }
     projectilesRef.current = alive;
 
+    // Update soft feathered flare smoke plume buffer (1 draw call!)
     plumesRef.current = plumesRef.current.filter((pl) => {
       pl.age += dt;
       pl.pos.y += 2.2 * dt;
+      pl.pos.x += 0.6 * dt;
       return pl.age < pl.maxAge;
     });
+
+    for (let i = 0; i < PLUME_MAX; i++) {
+      const pl = plumesRef.current[i];
+      if (!pl) {
+        plumePosArr[i * 3 + 1] = -9999;
+      } else {
+        const fade = 1 - pl.age / pl.maxAge;
+        plumePosArr[i * 3] = pl.pos.x;
+        plumePosArr[i * 3 + 1] = pl.pos.y;
+        plumePosArr[i * 3 + 2] = pl.pos.z;
+        plumeColArr[i * 3] = pl.rgb[0] * fade + 0.15 * (1 - fade);
+        plumeColArr[i * 3 + 1] = pl.rgb[1] * fade + 0.15 * (1 - fade);
+        plumeColArr[i * 3 + 2] = pl.rgb[2] * fade + 0.15 * (1 - fade);
+      }
+    }
+    (plumeGeo.getAttribute('position') as THREE.BufferAttribute).needsUpdate = true;
+    (plumeGeo.getAttribute('color') as THREE.BufferAttribute).needsUpdate = true;
 
     for (let i = 0; i < 16; i++) {
       const m = meshPoolRef.current[i];
@@ -232,39 +291,27 @@ export function TacticalProjectiles() {
         );
       }
     }
-
-    for (let i = 0; i < 44; i++) {
-      const m = plumePoolRef.current[i];
-      if (!m) continue;
-      const pl = plumesRef.current[i];
-      if (!pl) {
-        m.visible = false;
-      } else {
-        m.visible = true;
-        m.position.copy(pl.pos);
-        const prog = pl.age / pl.maxAge;
-        m.scale.setScalar(pl.scale * (1 + prog * 3.8));
-        const mat = m.material as THREE.MeshBasicMaterial;
-        mat.color.set(pl.color);
-        mat.opacity = 0.65 * (1 - prog);
-      }
-    }
   });
 
   return (
     <group name="tactical-projectiles">
       {Array.from({ length: 16 }).map((_, i) => (
         <mesh key={`pr-${i}`} ref={(el) => { meshPoolRef.current[i] = el; }} visible={false}>
-          <dodecahedronGeometry args={[0.55, 0]} />
+          <sphereGeometry args={[0.55, 8, 8]} />
           <meshBasicMaterial color="#FFD060" />
         </mesh>
       ))}
-      {Array.from({ length: 44 }).map((_, i) => (
-        <mesh key={`pl-${i}`} ref={(el) => { plumePoolRef.current[i] = el; }} visible={false}>
-          <icosahedronGeometry args={[1, 0]} />
-          <meshBasicMaterial color="#E0483E" transparent opacity={0.6} depthWrite={false} />
-        </mesh>
-      ))}
+      <points geometry={plumeGeo} frustumCulled={false}>
+        <pointsMaterial
+          map={plumeTex}
+          vertexColors
+          size={18}
+          sizeAttenuation
+          transparent
+          opacity={0.72}
+          depthWrite={false}
+        />
+      </points>
     </group>
   );
 }

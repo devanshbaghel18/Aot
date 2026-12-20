@@ -81,17 +81,17 @@ export function CanalWater() {
       matRef.current.uniforms.uTime.value += dt;
     }
     if (mood === 'sunset') {
-      matRef.current.uniforms.uDeepColor.value.set('#2C333B');
-      matRef.current.uniforms.uShallowColor.value.set('#6E554B');
-      matRef.current.uniforms.uSkyColor.value.set('#FFB06E');
+      matRef.current.uniforms.uDeepColor.value.set('#3E5663');
+      matRef.current.uniforms.uShallowColor.value.set('#7D8B8E');
+      matRef.current.uniforms.uSkyColor.value.set('#FFD09E');
     } else if (mood === 'night') {
-      matRef.current.uniforms.uDeepColor.value.set('#101B24');
-      matRef.current.uniforms.uShallowColor.value.set('#22384A');
-      matRef.current.uniforms.uSkyColor.value.set('#9CC4E8');
+      matRef.current.uniforms.uDeepColor.value.set('#1E3245');
+      matRef.current.uniforms.uShallowColor.value.set('#3A5A75');
+      matRef.current.uniforms.uSkyColor.value.set('#B4D4F2');
     } else {
-      matRef.current.uniforms.uDeepColor.value.set('#27444F');
-      matRef.current.uniforms.uShallowColor.value.set('#456E7A');
-      matRef.current.uniforms.uSkyColor.value.set('#DFE6E4');
+      matRef.current.uniforms.uDeepColor.value.set('#3A6475');
+      matRef.current.uniforms.uShallowColor.value.set('#6496A4');
+      matRef.current.uniforms.uSkyColor.value.set('#EBF2F4');
     }
   });
 

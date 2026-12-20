@@ -278,8 +278,6 @@ export function getPooledPureMaterial(color: string, roughness = 0.72): THREE.Me
   const mat = new THREE.MeshStandardMaterial({
     color,
     map: base.pureSkinBaseMap,
-    bumpMap: base.pureSkinBumpMap,
-    bumpScale: 0.016,
     roughness,
     metalness: 0.03,
   });

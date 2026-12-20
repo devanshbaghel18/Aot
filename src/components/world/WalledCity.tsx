@@ -145,7 +145,9 @@ export function WalledCity() {
         if (b.hasChimney) chimneys.push(b);
       }
     }
-    return { plasterGroups, stoneBuildings, terracottaRoofs, slateRoofs, chimneys, hqBuilding };
+    const solidWalls = CITY_LAYOUT.wallSegments.filter((s) => !s.openArch);
+    const archWalls = CITY_LAYOUT.wallSegments.filter((s) => s.openArch);
+    return { plasterGroups, stoneBuildings, terracottaRoofs, slateRoofs, chimneys, hqBuilding, solidWalls, archWalls };
   }, []);
 
   const mountainSpecs = useMemo(() => {
@@ -182,6 +184,8 @@ export function WalledCity() {
   const bastionBodyRef = useRef<THREE.InstancedMesh>(null);
   const bastionRoofRef = useRef<THREE.InstancedMesh>(null);
   const mountainRef = useRef<THREE.InstancedMesh>(null);
+  const wallBodyRef = useRef<THREE.InstancedMesh>(null);
+  const wallCapRef = useRef<THREE.InstancedMesh>(null);
 
   useEffect(() => {
     // 1. Building bodies
@@ -338,6 +342,23 @@ export function WalledCity() {
       });
       mountainRef.current.instanceMatrix.needsUpdate = true;
     }
+    // 9. Solid Outer Wall Segments (2 draw calls instead of ~68!)
+    if (wallBodyRef.current && wallCapRef.current) {
+      buckets.solidWalls.forEach((seg, i) => {
+        _dummy.position.set(seg.x, seg.height * 0.5, seg.z);
+        _dummy.rotation.set(0, seg.rotationY, 0);
+        _dummy.scale.set(seg.width, seg.height, seg.depth);
+        _dummy.updateMatrix();
+        wallBodyRef.current!.setMatrixAt(i, _dummy.matrix);
+
+        _dummy.position.set(seg.x, seg.height + 0.35, seg.z);
+        _dummy.scale.set(seg.width + 0.4, 1.0, seg.depth + 1.4);
+        _dummy.updateMatrix();
+        wallCapRef.current!.setMatrixAt(i, _dummy.matrix);
+      });
+      wallBodyRef.current.instanceMatrix.needsUpdate = true;
+      wallCapRef.current.instanceMatrix.needsUpdate = true;
+    }
   }, [buckets, mountainSpecs]);
 
   return (
@@ -366,8 +387,8 @@ export function WalledCity() {
           <mesh
             key={`bank-${side}`}
             rotation={[-Math.PI / 2, 0, 0]}
-            position={[side * (WORLD_CONFIG.canalWidth * 0.5 + 8), 0.025, 0]}
-            material={materials.plazaAccent}
+            position={[side * (WORLD_CONFIG.canalWidth * 0.5 + 8), 0.015, 0]}
+            material={materials.cobble}
             receiveShadow
           >
             <planeGeometry args={[16, WORLD_CONFIG.wallRadius * 2]} />
@@ -524,89 +545,12 @@ export function WalledCity() {
         ))}
       </RigidBody>
 
-      {/* 50m Circular Outer Defensive Wall (with PASSABLE open arch tunnels at North & South Gates!) */}
-      {CITY_LAYOUT.wallSegments.map((seg) => {
-        if (seg.openArch) {
-          const archOpening = 28;
-          const pierW = Math.max(8, (seg.width - archOpening) * 0.5);
-          const archHeight = 24;
-          const upperH = seg.height - archHeight;
-
-          return (
-            <RigidBody
-              key={seg.id}
-              type="fixed"
-              colliders={false}
-              position={[seg.x, 0, seg.z]}
-              rotation={[0, seg.rotationY, 0]}
-              userData={{ kind: 'wall', grappleable: true }}
-            >
-              <CuboidCollider
-                args={[pierW * 0.5, seg.height * 0.5, seg.depth * 0.5]}
-                position={[-(archOpening * 0.5 + pierW * 0.5), seg.height * 0.5, 0]}
-              />
-              <mesh
-                position={[-(archOpening * 0.5 + pierW * 0.5), seg.height * 0.5, 0]}
-                material={materials.stoneWall}
-                castShadow
-                receiveShadow
-              >
-                <boxGeometry args={[pierW, seg.height, seg.depth]} />
-              </mesh>
-              <CuboidCollider
-                args={[pierW * 0.5, seg.height * 0.5, seg.depth * 0.5]}
-                position={[archOpening * 0.5 + pierW * 0.5, seg.height * 0.5, 0]}
-              />
-              <mesh
-                position={[archOpening * 0.5 + pierW * 0.5, seg.height * 0.5, 0]}
-                material={materials.stoneWall}
-                castShadow
-                receiveShadow
-              >
-                <boxGeometry args={[pierW, seg.height, seg.depth]} />
-              </mesh>
-              <CuboidCollider
-                args={[archOpening * 0.5 + 1, upperH * 0.5, seg.depth * 0.5]}
-                position={[0, archHeight + upperH * 0.5, 0]}
-              />
-              <mesh
-                position={[0, archHeight + upperH * 0.5, 0]}
-                material={materials.stoneWall}
-                castShadow
-                receiveShadow
-              >
-                <boxGeometry args={[archOpening + 2, upperH, seg.depth]} />
-              </mesh>
-              <mesh position={[0, seg.height + 0.4, 0]} material={materials.stoneTrim}>
-                <boxGeometry args={[seg.width + 0.5, 1.0, seg.depth + 1.4]} />
-              </mesh>
-              <mesh position={[0, seg.height + 4.4, 0]} material={materials.roofSlate}>
-                <boxGeometry args={[seg.width * 0.72, 6.8, seg.depth + 1.8]} />
-              </mesh>
-              {seg.breached && (
-                <group>
-                  {[
-                    [-11.5, 1.1, 7.5, 3.6],
-                    [11.8, 0.9, 6.5, 3.2],
-                    [-10.2, 0.8, -8.2, 2.8],
-                    [10.8, 1.2, -9.0, 3.8],
-                  ].map(([rx, ry, rz, rs], ri) => (
-                    <mesh key={ri} position={[rx, ry, rz]} rotation={[ri * 0.5, ri * 1.1, ri * 0.3]}>
-                      <dodecahedronGeometry args={[rs, 0]} />
-                      <meshStandardMaterial color="#7C776E" roughness={0.94} />
-                    </mesh>
-                  ))}
-                  {[-14.5, 14.5].map((fx) => (
-                    <mesh key={fx} position={[fx, 10, 0]}>
-                      <cylinderGeometry args={[0.18, 0.4, 20, 6, 1, true]} />
-                      <meshBasicMaterial color="#C84C3F" transparent opacity={0.18} depthWrite={false} side={THREE.DoubleSide} />
-                    </mesh>
-                  ))}
-                </group>
-              )}
-            </RigidBody>
-          );
-        }
+      {/* 50m Circular Outer Defensive Wall: 2 open gate arches + 1 compound instanced ring (saves ~68 draw calls & ~34 RigidBodies!) */}
+      {buckets.archWalls.map((seg) => {
+        const archOpening = 28;
+        const pierW = Math.max(8, (seg.width - archOpening) * 0.5);
+        const archHeight = 24;
+        const upperH = seg.height - archHeight;
 
         return (
           <RigidBody
@@ -618,18 +562,98 @@ export function WalledCity() {
             userData={{ kind: 'wall', grappleable: true }}
           >
             <CuboidCollider
-              args={[seg.width * 0.5, seg.height * 0.5, seg.depth * 0.5]}
-              position={[0, seg.height * 0.5, 0]}
+              args={[pierW * 0.5, seg.height * 0.5, seg.depth * 0.5]}
+              position={[-(archOpening * 0.5 + pierW * 0.5), seg.height * 0.5, 0]}
             />
-            <mesh position={[0, seg.height * 0.5, 0]} material={materials.stoneWall} receiveShadow>
-              <boxGeometry args={[seg.width, seg.height, seg.depth]} />
+            <mesh
+              position={[-(archOpening * 0.5 + pierW * 0.5), seg.height * 0.5, 0]}
+              material={materials.stoneWall}
+              castShadow
+              receiveShadow
+            >
+              <boxGeometry args={[pierW, seg.height, seg.depth]} />
             </mesh>
-            <mesh position={[0, seg.height + 0.35, 0]} material={materials.stoneTrim}>
-              <boxGeometry args={[seg.width + 0.4, 1.0, seg.depth + 1.4]} />
+            <CuboidCollider
+              args={[pierW * 0.5, seg.height * 0.5, seg.depth * 0.5]}
+              position={[archOpening * 0.5 + pierW * 0.5, seg.height * 0.5, 0]}
+            />
+            <mesh
+              position={[archOpening * 0.5 + pierW * 0.5, seg.height * 0.5, 0]}
+              material={materials.stoneWall}
+              castShadow
+              receiveShadow
+            >
+              <boxGeometry args={[pierW, seg.height, seg.depth]} />
             </mesh>
+            <CuboidCollider
+              args={[archOpening * 0.5 + 1, upperH * 0.5, seg.depth * 0.5]}
+              position={[0, archHeight + upperH * 0.5, 0]}
+            />
+            <mesh
+              position={[0, archHeight + upperH * 0.5, 0]}
+              material={materials.stoneWall}
+              castShadow
+              receiveShadow
+            >
+              <boxGeometry args={[archOpening + 2, upperH, seg.depth]} />
+            </mesh>
+            <mesh position={[0, seg.height + 0.4, 0]} material={materials.stoneTrim}>
+              <boxGeometry args={[seg.width + 0.5, 1.0, seg.depth + 1.4]} />
+            </mesh>
+            <mesh position={[0, seg.height + 4.4, 0]} material={materials.roofSlate}>
+              <boxGeometry args={[seg.width * 0.72, 6.8, seg.depth + 1.8]} />
+            </mesh>
+            {seg.breached && (
+              <group>
+                {[
+                  [-11.5, 1.1, 7.5, 3.6],
+                  [11.8, 0.9, 6.5, 3.2],
+                  [-10.2, 0.8, -8.2, 2.8],
+                  [10.8, 1.2, -9.0, 3.8],
+                ].map(([rx, ry, rz, rs], ri) => (
+                  <mesh key={ri} position={[rx, ry, rz]} rotation={[ri * 0.5, ri * 1.1, ri * 0.3]}>
+                    <dodecahedronGeometry args={[rs, 0]} />
+                    <meshStandardMaterial color="#7C776E" roughness={0.94} />
+                  </mesh>
+                ))}
+                {[-14.5, 14.5].map((fx) => (
+                  <mesh key={fx} position={[fx, 10, 0]}>
+                    <cylinderGeometry args={[0.18, 0.4, 20, 6, 1, true]} />
+                    <meshBasicMaterial color="#C84C3F" transparent opacity={0.18} depthWrite={false} side={THREE.DoubleSide} />
+                  </mesh>
+                ))}
+              </group>
+            )}
           </RigidBody>
         );
       })}
+
+      {/* Compound Physics Body for ALL 34 Solid Outer Wall Segments */}
+      <RigidBody type="fixed" colliders={false} userData={{ kind: 'wall', grappleable: true }}>
+        {buckets.solidWalls.map((seg) => (
+          <CuboidCollider
+            key={`wc-${seg.id}`}
+            args={[seg.width * 0.5, seg.height * 0.5, seg.depth * 0.5]}
+            position={[seg.x, seg.height * 0.5, seg.z]}
+            rotation={[0, seg.rotationY, 0]}
+          />
+        ))}
+      </RigidBody>
+      <instancedMesh
+        ref={wallBodyRef}
+        args={[undefined, undefined, buckets.solidWalls.length]}
+        material={materials.stoneWall}
+        receiveShadow
+      >
+        <boxGeometry args={[1, 1, 1]} />
+      </instancedMesh>
+      <instancedMesh
+        ref={wallCapRef}
+        args={[undefined, undefined, buckets.solidWalls.length]}
+        material={materials.stoneTrim}
+      >
+        <boxGeometry args={[1, 1, 1]} />
+      </instancedMesh>
 
       {/* Instanced Bastion Watchtowers (2 draw calls!) */}
       <instancedMesh

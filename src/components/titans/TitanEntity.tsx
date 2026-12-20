@@ -110,17 +110,17 @@ export function TitanEntity({ titan }: { titan: LiveTitan }) {
     const swing = moving ? Math.sin(stride) * (isAbnormalSprint ? 0.78 : 0.48) : 0;
 
     if (titan.kind === 'crawler') {
-      // Quadruped nightmare loping posture
+      // Hunched organic quadruped sprint pose with properly bent limbs
       if (bodyRef.current) {
-        bodyRef.current.position.y = 0.28 + Math.abs(Math.sin(stride)) * 0.04;
-        bodyRef.current.rotation.x = 1.24;
-        bodyRef.current.rotation.z = Math.sin(stride) * 0.08;
+        bodyRef.current.position.y = 0.22 + Math.abs(Math.sin(stride)) * 0.04;
+        bodyRef.current.rotation.x = 1.28;
+        bodyRef.current.rotation.z = Math.sin(stride) * 0.07;
       }
       if (headRef.current) headRef.current.rotation.x = -0.95;
-      if (leftLegRef.current) leftLegRef.current.rotation.x = -0.6 + swing * 0.9;
-      if (rightLegRef.current) rightLegRef.current.rotation.x = -0.6 - swing * 0.9;
-      if (leftArmRef.current) leftArmRef.current.rotation.x = -1.1 - swing * 1.0;
-      if (rightArmRef.current) rightArmRef.current.rotation.x = -1.1 + swing * 1.0;
+      if (leftLegRef.current) leftLegRef.current.rotation.x = -0.45 + swing * 0.72;
+      if (rightLegRef.current) rightLegRef.current.rotation.x = -0.45 - swing * 0.72;
+      if (leftArmRef.current) leftArmRef.current.rotation.x = -0.88 - swing * 0.8;
+      if (rightArmRef.current) rightArmRef.current.rotation.x = -0.88 + swing * 0.8;
       return;
     }
 
@@ -234,21 +234,21 @@ export function TitanEntity({ titan }: { titan: LiveTitan }) {
     <group ref={rootRef} scale={titan.height} name={`titan-${titan.id}`}>
       {/* Grounded contact shadow disc (cheap grounding even when real shadows are off) */}
       <ContactShadow radius={0.32} y={0.008} opacity={0.55} />
-      {/* Articulated Legs */}
-      <group ref={leftLegRef} position={[-0.09, 0.46, 0]}>
+      {/* Articulated Organic Capsule Legs */}
+      <group ref={leftLegRef} position={[-0.088, 0.46, 0]}>
         <mesh position={[0, -0.12, 0]} material={skinMat} castShadow>
-          <cylinderGeometry args={[0.056, 0.044, 0.24, 9]} />
+          <capsuleGeometry args={[0.049, 0.14, 5, 8]} />
         </mesh>
         <mesh position={[0, -0.34, 0]} material={skinMat} castShadow>
-          <cylinderGeometry args={[0.044, 0.036, 0.24, 9]} />
+          <capsuleGeometry args={[0.04, 0.16, 5, 8]} />
         </mesh>
       </group>
-      <group ref={rightLegRef} position={[0.09, 0.46, 0]}>
+      <group ref={rightLegRef} position={[0.088, 0.46, 0]}>
         <mesh position={[0, -0.12, 0]} material={skinMat} castShadow>
-          <cylinderGeometry args={[0.056, 0.044, 0.24, 9]} />
+          <capsuleGeometry args={[0.049, 0.14, 5, 8]} />
         </mesh>
         <mesh position={[0, -0.34, 0]} material={skinMat} castShadow>
-          <cylinderGeometry args={[0.044, 0.036, 0.24, 9]} />
+          <capsuleGeometry args={[0.04, 0.16, 5, 8]} />
         </mesh>
       </group>
 
@@ -268,28 +268,28 @@ export function TitanEntity({ titan }: { titan: LiveTitan }) {
           </mesh>
         )}
 
-        {/* Arms (randomized length for unsettling AoT proportions!) */}
-        <group ref={leftArmRef} position={[-0.205, 0.28, 0]} scale={[1, titan.armScale, 1]}>
+        {/* Arms (seamless capsule joints!) */}
+        <group ref={leftArmRef} position={[-0.185, 0.28, 0]} scale={[1, titan.armScale, 1]}>
           <mesh scale={[1.0, 0.92, 0.88]} material={skinMat}>
-            <sphereGeometry args={[0.056, 8, 8]} />
+            <sphereGeometry args={[0.058, 8, 7]} />
           </mesh>
           <mesh position={[-0.015, -0.2, 0.01]} material={skinMat} castShadow>
-            <cylinderGeometry args={[0.038, 0.028, 0.4, 8]} />
+            <capsuleGeometry args={[0.033, 0.3, 5, 8]} />
           </mesh>
           <mesh position={[-0.018, -0.41, 0.015]} scale={[0.9, 1.15, 0.7]} material={muscleMat}>
-            <sphereGeometry args={[0.034, 7, 7]} />
+            <sphereGeometry args={[0.034, 7, 6]} />
           </mesh>
         </group>
 
-        <group ref={rightArmRef} position={[0.205, 0.28, 0]} scale={[1, titan.armScale, 1]}>
+        <group ref={rightArmRef} position={[0.185, 0.28, 0]} scale={[1, titan.armScale, 1]}>
           <mesh scale={[1.0, 0.92, 0.88]} material={skinMat}>
-            <sphereGeometry args={[0.056, 8, 8]} />
+            <sphereGeometry args={[0.058, 8, 7]} />
           </mesh>
           <mesh position={[0.015, -0.2, 0.01]} material={skinMat} castShadow>
-            <cylinderGeometry args={[0.038, 0.028, 0.4, 8]} />
+            <capsuleGeometry args={[0.033, 0.3, 5, 8]} />
           </mesh>
           <mesh position={[0.018, -0.41, 0.015]} scale={[0.9, 1.15, 0.7]} material={muscleMat}>
-            <sphereGeometry args={[0.034, 7, 7]} />
+            <sphereGeometry args={[0.034, 7, 6]} />
           </mesh>
         </group>
 

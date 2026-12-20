@@ -171,18 +171,18 @@ export function Atmosphere() {
   const moodPalette = useMemo(() => {
     if (mood === 'sunset') {
       return {
-        zenith: '#2E2235',
-        mid: '#8A4E3B',
-        horizon: '#DF9B64',
-        sun: '#FFD19A',
-        fog: '#C58A63',
-        fogDensity: 0.0012,
-        hemiSky: '#F0AE82',
-        hemiGround: '#4A3128',
-        hemiInt: 1.05,
-        sunInt: 2.55,
-        fillCol: '#7B6285',
-        fillInt: 0.65,
+        zenith: '#2E3C54',
+        mid: '#A86E5C',
+        horizon: '#F0BC88',
+        sun: '#FFE0B0',
+        fog: '#D6AC8C',
+        fogDensity: 0.00088,
+        hemiSky: '#F2C69C',
+        hemiGround: '#5A4538',
+        hemiInt: 1.15,
+        sunInt: 2.35,
+        fillCol: '#8EA2BE',
+        fillInt: 0.85,
       };
     }
     if (mood === 'night') {

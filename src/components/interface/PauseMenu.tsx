@@ -153,12 +153,12 @@ export function PauseMenu() {
           ))}
         </div>
 
-        {/* Primary Actions */}
-        <div className="flex flex-wrap gap-2 font-mono text-[11px] tracking-[0.16em] uppercase">
+        {/* Primary Actions (Clean 2x2 grid — no orphaned button!) */}
+        <div className="grid grid-cols-2 gap-2 font-mono text-[11px] tracking-[0.16em] uppercase">
           <button
             type="button"
             onClick={() => setPaused(false)}
-            className="flex-1 min-w-[130px] inline-flex items-center justify-center gap-1.5 py-2.5 bg-[#C9A258] text-[#0F1316] font-bold hover:bg-[#DFBA6F] transition-colors cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 py-2.5 bg-[#C9A258] text-[#0F1316] font-bold hover:bg-[#DFBA6F] transition-colors cursor-pointer"
           >
             <Play className="w-3.5 h-3.5" /> Resume
           </button>

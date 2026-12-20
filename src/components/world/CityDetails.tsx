@@ -138,14 +138,14 @@ export function CityDetails() {
         <meshStandardMaterial color="#3B553B" roughness={0.9} />
       </instancedMesh>
 
-      {/* Organic 2-cluster broadleaf trees (low-poly detail=0 saves huge triangle count!) */}
+      {/* Organic 2-cluster broadleaf trees (smooth icosahedron silhouettes, no harsh rock facets!) */}
       <instancedMesh ref={broadMainRef} args={[undefined, undefined, broadTrees.length]} receiveShadow>
-        <dodecahedronGeometry args={[2.35, 0]} />
-        <meshStandardMaterial color="#415836" roughness={0.92} />
+        <icosahedronGeometry args={[2.35, 1]} />
+        <meshStandardMaterial color="#3F5635" roughness={0.92} />
       </instancedMesh>
       <instancedMesh ref={broadSubRef} args={[undefined, undefined, broadTrees.length]}>
-        <dodecahedronGeometry args={[2.0, 0]} />
-        <meshStandardMaterial color="#4B633D" roughness={0.9} />
+        <icosahedronGeometry args={[1.95, 1]} />
+        <meshStandardMaterial color="#4B663E" roughness={0.9} />
       </instancedMesh>
 
       {/* Street lamps */}

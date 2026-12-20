@@ -471,15 +471,15 @@ export function HUD() {
           <span className="w-7 text-right text-[10px] text-[#DFB86B]">×{spareBlades}</span>
         </div>
 
-        <div className="flex items-center justify-between text-[9px] text-[#E8DFCA]/75 pt-0.5">
-          <span className="inline-flex items-center gap-1 text-[#FFB266]">
-            <Flame className="w-3 h-3" /> [V] {thunderSpears}
+        <div className="flex items-center gap-2 text-[9px] text-[#E8DFCA]/80 pt-1">
+          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#20292F]/80 text-[#FFB266]">
+            <Flame className="w-2.5 h-2.5" /> [V] {thunderSpears}
           </span>
-          <span className={buddyCooldown > 0 ? 'text-[#E8DFCA]/40' : 'text-[#8CE2F2]'}>
+          <span className={`px-1.5 py-0.5 rounded bg-[#20292F]/80 ${buddyCooldown > 0 ? 'text-[#E8DFCA]/45' : 'text-[#8CE2F2]'}`}>
             [B] {buddyCooldown > 0 ? `${Math.ceil(buddyCooldown)}s` : 'SQUAD'}
           </span>
-          <span className={onHorse ? 'text-[#4AD67D] font-bold' : 'text-[#DFB86B]'}>
-            [H] {onHorse ? 'MOUNTED' : 'HORSE'}
+          <span className={`px-1.5 py-0.5 rounded bg-[#20292F]/80 ${onHorse ? 'text-[#4AD67D] font-bold' : 'text-[#DFB86B]'}`}>
+            [H] {onHorse ? 'HORSE' : 'MOUNT'}
           </span>
         </div>
 
