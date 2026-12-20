@@ -47,6 +47,7 @@ class SceneErrorBoundary extends Component<
 
 export default function WorldExperience() {
   const phase = useGameStore((s) => s.phase);
+  const mode = useGameStore((s) => s.mode);
   const paused = useGameStore((s) => s.paused);
   const photoMode = useGameStore((s) => s.photoMode);
   const isDead = useGameStore((s) => s.isDead);
@@ -71,14 +72,14 @@ export default function WorldExperience() {
       {phase === 'playing' && paused && !photoMode && !isDead && <PauseMenu />}
 
       {phase === 'playing' && photoMode && (
-        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 px-4 py-1.5 rounded-full bg-[#0E1316]/72 border border-[#DFB86B]/55 text-[#FFF4DC] font-mono text-[10px] tracking-[0.2em] uppercase">
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 px-4 py-1.5 rounded-full bg-[#0E1316]/70 border border-[#DFB86B]/55 text-[#FFF4DC] font-mono text-[10px] tracking-[0.2em] uppercase">
           Photo Mode · Drag to Orbit · Scroll Zoom · Press <b className="text-[#FFE08A]">P</b> to Exit
         </div>
       )}
 
       {phase === 'playing' && isDead && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#180808]/82 backdrop-blur-md p-6">
-          <div className="w-full max-w-md border border-[#C84C3F]/75 bg-[#161110]/96 p-8 text-center text-[#F2EBDC] shadow-2xl">
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#180808]/80 backdrop-blur-md p-6">
+          <div className="w-full max-w-md border border-[#C84C3F]/75 bg-[#161110]/95 p-8 text-center text-[#F2EBDC] shadow-2xl">
             <p className="font-mono text-[10px] tracking-[0.3em] text-[#E87A6A] uppercase mb-2">
               Scout Fallen
             </p>
@@ -102,7 +103,7 @@ export default function WorldExperience() {
                 onClick={requestReset}
                 className="px-8 py-3 bg-[#C84C3F] text-[#FFF8F0] font-bold hover:bg-[#DC5A4C] transition-colors cursor-pointer"
               >
-                Retry Hunt
+                {mode === 'colossal' ? 'Retry Raid' : 'Retry Hunt'}
               </button>
               <button
                 type="button"

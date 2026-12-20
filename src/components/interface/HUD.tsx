@@ -55,8 +55,6 @@ export function HUD() {
   const gasFillRef = useRef<HTMLDivElement>(null);
   const bladeFillRef = useRef<HTMLDivElement>(null);
   const speedRef = useRef<HTMLSpanElement>(null);
-  const altRef = useRef<HTMLSpanElement>(null);
-  const stateRef = useRef<HTMLSpanElement>(null);
   const speedLinesRef = useRef<HTMLDivElement>(null);
   const damageVignetteRef = useRef<HTMLDivElement>(null);
   const killFlashRef = useRef<HTMLDivElement>(null);
@@ -79,8 +77,6 @@ export function HUD() {
         bladeDurability,
         reloadTimer,
         speed,
-        altitude,
-        traversalState,
         damageFlash,
         killFlash,
         dangerActive,
@@ -123,8 +119,6 @@ export function HUD() {
       }
 
       if (speedRef.current) speedRef.current.textContent = `${Math.round(speed * 3.6)}`;
-      if (altRef.current) altRef.current.textContent = `${Math.max(0, Math.round(altitude))}m`;
-      if (stateRef.current) stateRef.current.textContent = traversalState.replace('_', ' ');
 
       if (speedLinesRef.current) {
         const rush = Math.max(0, Math.min(1, (speed - 19) / 26));
@@ -291,8 +285,8 @@ export function HUD() {
       />
 
       {/* Top Bar */}
-      <header className="pointer-events-auto fixed top-0 left-0 right-0 flex items-center justify-between px-4 sm:px-6 py-3 bg-gradient-to-b from-[#0E1316]/72 to-transparent">
-        <div className="flex items-center gap-3 select-none">
+      <header className="pointer-events-auto fixed top-0 left-0 right-0 flex items-center justify-between px-4 sm:px-6 py-3 bg-gradient-to-b from-[#0E1316]/70 to-transparent">
+        <div className="flex items-center gap-2.5 select-none">
           <span className="w-2 h-2 bg-[#DFB86B] rotate-45 shrink-0" />
           <div className="leading-none">
             <div className="font-display text-sm sm:text-base font-bold tracking-[0.14em] text-[#FBF4E4] drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
@@ -301,9 +295,17 @@ export function HUD() {
                 {titansAlive} TITAN{titansAlive === 1 ? '' : 'S'}
               </span>
             </div>
-            <div className="text-[9px] font-mono tracking-[0.18em] text-[#E8DFCA]/75 uppercase mt-0.5">
-              <span ref={stateRef}>idle</span> · ALT <span ref={altRef}>0m</span> · KILLS {kills}
-            </div>
+            {mode !== 'freeroam' && kills > 0 && (
+              <div className="text-[9px] font-mono tracking-[0.18em] text-[#E8DFCA]/75 uppercase mt-0.5">
+                {kills} KILL{kills === 1 ? '' : 'S'}
+              </div>
+            )}
+            {mode === 'freeroam' && (ringIdx > 0 || ringTimer > 0) && (
+              <div className="text-[9px] font-mono tracking-[0.16em] text-[#FFE08A] uppercase mt-0.5">
+                RING {ringIdx}/{ringTotal} · {ringTimer.toFixed(1)}s
+                {ringBestTime !== null ? ` (BEST ${ringBestTime.toFixed(1)}s)` : ''}
+              </div>
+            )}
           </div>
         </div>
 
@@ -357,7 +359,7 @@ export function HUD() {
 
       {/* Colossal Titan Boss Bar */}
       {bossActive && (
-        <div className="fixed top-14 left-1/2 -translate-x-1/2 w-[min(92vw,420px)] px-4 py-2 rounded-xl bg-[#1A0D0A]/86 border border-[#FF6B4A]/55 shadow-2xl">
+        <div className="fixed top-14 left-1/2 -translate-x-1/2 w-[min(92vw,420px)] px-4 py-2 rounded-xl bg-[#1A0D0A]/85 border border-[#FF6B4A]/55 shadow-2xl">
           <div className="flex items-center justify-between font-mono text-[10px] tracking-[0.18em] uppercase mb-1">
             <span className="text-[#FFBDA8] font-bold">{bossStateLabel}</span>
             <span className="text-[#FFF4DC]">{Math.round(bossHp)} / {bossMaxHp}</span>
@@ -377,8 +379,8 @@ export function HUD() {
       {/* Top-right Tactical Mini-Radar */}
       <div className="hidden sm:flex fixed top-14 right-4 sm:right-5 flex-col items-center gap-1">
         <canvas ref={radarCanvasRef} width={96} height={96} className="rounded-full shadow-lg" />
-        <span className="font-mono text-[8px] tracking-[0.2em] text-[#E8DFCA]/70 uppercase">
-          <b className="text-[#E85A4A]">●</b> Titan · <b className="text-[#6CC9D8]">●</b> Depot
+        <span className="px-2 py-0.5 rounded-full bg-[#0E1316]/80 border border-[#E8DFCA]/15 font-mono text-[8px] tracking-[0.16em] text-[#EFE8D5] uppercase shadow">
+          <b className="text-[#E85A4A]">●</b> Titan · <b className="text-[#6CC9D8]">●</b> Depot · <b className="text-[#DFB86B]">●</b> Barn
         </span>
       </div>
 
@@ -420,43 +422,43 @@ export function HUD() {
         />
       </div>
 
-      {/* Supply Depot / Wall Cannon Prompts */}
+      {/* Contextual World Interaction Prompts */}
       {nearDepotName && !grabbedActive && (
-        <div className="fixed bottom-24 left-1/2 -translate-x-1/2 px-5 py-2 rounded-full bg-[#0F2A30]/90 border border-[#6CC9D8] text-[#CCF4FA] font-mono text-[11px] tracking-[0.16em] uppercase shadow-xl">
-          {nearDepotName} · Hold <b className="text-[#FFFFFF]">E</b> to Refill HP / Gas / Blades / Spears
+        <div className="fixed bottom-24 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full bg-[#0F2A30]/90 border border-[#6CC9D8] text-[#CCF4FA] font-mono text-[11px] tracking-[0.14em] uppercase shadow-xl whitespace-nowrap">
+          Hold <b className="text-white">E</b> · Refill ({nearDepotName})
         </div>
       )}
       {nearCannonIdx >= 0 && !nearDepotName && !grabbedActive && (
-        <div className="fixed bottom-24 left-1/2 -translate-x-1/2 px-5 py-2 rounded-full bg-[#2A1D12]/90 border border-[#DFB86B] text-[#FFE8B8] font-mono text-[11px] tracking-[0.16em] uppercase shadow-xl">
-          50m Wall Cannon · Press <b className="text-[#FFFFFF]">E</b> to Fire
+        <div className="fixed bottom-24 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full bg-[#2A1D12]/90 border border-[#DFB86B] text-[#FFE8B8] font-mono text-[11px] tracking-[0.14em] uppercase shadow-xl whitespace-nowrap">
+          Press <b className="text-white">E</b> · Fire Cannon
         </div>
       )}
       {nearHorseName && !onHorse && !nearDepotName && nearCannonIdx < 0 && !grabbedActive && (
-        <div className="fixed bottom-24 left-1/2 -translate-x-1/2 px-5 py-2 rounded-full bg-[#251C14]/90 border border-[#DFB86B] text-[#F5DFB0] font-mono text-[11px] tracking-[0.16em] uppercase shadow-xl">
-          {nearHorseName} · Press <b className="text-[#FFFFFF]">H / E</b> to Mount
+        <div className="fixed bottom-24 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full bg-[#251C14]/90 border border-[#DFB86B] text-[#F5DFB0] font-mono text-[11px] tracking-[0.14em] uppercase shadow-xl whitespace-nowrap">
+          Press <b className="text-white">H / E</b> · Mount {nearHorseName}
         </div>
       )}
 
       {/* Dramatic Titan Grab Escape QTE Overlay! */}
       {grabbedActive && (
-        <div className="fixed top-1/2 left-1/2 -translate-x-1/2 translate-y-12 z-40 w-72 px-5 py-4 rounded-2xl bg-[#2A0808]/92 border-2 border-[#FF4A3D] text-center shadow-2xl font-mono">
-          <div className="text-xs font-bold tracking-[0.26em] text-[#FFB2A8] uppercase mb-2 animate-pulse">
+        <div className="fixed top-1/2 left-1/2 -translate-x-1/2 translate-y-12 z-40 w-80 px-5 py-4 rounded-2xl bg-[#2A0808]/95 border-2 border-[#FF4A3D] text-center shadow-2xl font-mono space-y-2.5">
+          <div className="text-xs font-bold tracking-[0.22em] text-[#FFB2A8] uppercase animate-pulse leading-snug">
             GRABBED! MASH [SPACE / F]
           </div>
-          <div className="h-3 bg-[#160505] rounded-full overflow-hidden border border-[#FF4A3D]/40 mb-1.5">
+          <div className="h-3 bg-[#160505] rounded-full overflow-hidden border border-[#FF4A3D]/40">
             <div
               className="h-full bg-[#FFE08A] transition-all duration-75"
               style={{ width: `${Math.min(100, grabProgress)}%` }}
             />
           </div>
-          <div className="text-[9px] tracking-[0.16em] text-[#8CE2F2] uppercase">
+          <div className="text-[10px] tracking-[0.14em] text-[#8CE2F2] uppercase leading-snug pb-0.5">
             Or press <b>[B]</b> for Ally Rescue
           </div>
         </div>
       )}
 
-      {/* Bottom-left Health + Blades + Thunder Spears */}
-      <div className="fixed bottom-3.5 left-4 sm:left-5 flex flex-col gap-1.5 px-3.5 py-2.5 rounded-2xl bg-[#0E1316]/78 backdrop-blur-md border border-[#E8DFCA]/22 text-[#EFE8D5] font-mono text-[10px] min-w-[180px]">
+      {/* Minimal Bottom-left Combat Cluster */}
+      <div className="fixed bottom-3.5 left-4 sm:left-5 flex flex-col gap-1.5 px-3.5 py-2.5 rounded-2xl bg-[#0E1316]/90 backdrop-blur-md border border-[#E8DFCA]/25 text-[#EFE8D5] font-mono text-[10px] min-w-[168px] shadow-xl">
         <div className="flex items-center gap-2">
           <Heart className="w-3.5 h-3.5 shrink-0" style={{ color: hpColor }} />
           <div className="flex-1 h-2 bg-[#20292F] rounded-full overflow-hidden">
@@ -480,24 +482,26 @@ export function HUD() {
           <span className="w-7 text-right text-[10px] text-[#DFB86B]">×{spareBlades}</span>
         </div>
 
-        <div className="flex items-center gap-2 text-[9px] text-[#E8DFCA]/80 pt-1">
-          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#20292F]/80 text-[#FFB266]">
-            <Flame className="w-2.5 h-2.5" /> [V] {thunderSpears}
+        <div className="flex items-center gap-1.5 text-[9px] pt-0.5">
+          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#20292F]/85 text-[#FFB266]">
+            <Flame className="w-2.5 h-2.5" /> V:{thunderSpears}
           </span>
-          <span className={`px-1.5 py-0.5 rounded bg-[#20292F]/80 ${buddyCooldown > 0 ? 'text-[#E8DFCA]/45' : 'text-[#8CE2F2]'}`}>
-            [B] {buddyCooldown > 0 ? `${Math.ceil(buddyCooldown)}s` : 'SQUAD'}
+          <span className={`px-1.5 py-0.5 rounded bg-[#20292F]/85 ${buddyCooldown > 0 ? 'text-[#E8DFCA]/45' : 'text-[#8CE2F2]'}`}>
+            B:{buddyCooldown > 0 ? `${Math.ceil(buddyCooldown)}s` : 'RDY'}
           </span>
-          <span className={`px-1.5 py-0.5 rounded bg-[#20292F]/80 ${onHorse ? 'text-[#4AD67D] font-bold' : nearHorseName ? 'text-[#FFE08A]' : 'text-[#DFB86B]/70'}`}>
-            [H] {onHorse ? `HORSE ${Math.round((horseHp / Math.max(1, horseMaxHp)) * 100)}%` : 'STABLE'}
-          </span>
+          {onHorse && (
+            <span className="px-1.5 py-0.5 rounded bg-[#183324]/90 text-[#6ED3A5] font-bold">
+              HORSE {Math.round((horseHp / Math.max(1, horseMaxHp)) * 100)}%
+            </span>
+          )}
         </div>
 
-        {/* Playable Attack Titan Shifter Rage Gauge [T] */}
-        {mode !== 'freeroam' && (
+        {/* Contextual Attack Titan Shifter Rage Gauge (hidden at 0%) */}
+        {mode !== 'freeroam' && (shifterRage > 0 || shifterActive) && (
           <div className="pt-0.5">
             <div className="flex justify-between text-[8px] font-mono uppercase tracking-[0.16em] mb-0.5">
-              <span className={shifterActive ? 'text-[#4DFF9B] font-bold' : shifterRage >= 100 ? 'text-[#FFE08A] animate-pulse font-bold' : 'text-[#E8DFCA]/60'}>
-                {shifterActive ? 'ATTACK TITAN ACTIVE' : shifterRage >= 100 ? '[T] TRANSFORM!' : 'SHIFTER RAGE'}
+              <span className={shifterActive ? 'text-[#4DFF9B] font-bold' : shifterRage >= 100 ? 'text-[#FFE08A] animate-pulse font-bold' : 'text-[#E8DFCA]/70'}>
+                {shifterActive ? 'TITAN ACTIVE' : shifterRage >= 100 ? '[T] SHIFT!' : 'RAGE'}
               </span>
               <span className="text-[#FFE08A]">{Math.round(shifterRage)}%</span>
             </div>
@@ -512,18 +516,10 @@ export function HUD() {
             </div>
           </div>
         )}
-
-        {/* Free-Roam Aerial Ring Time-Trial Split Badge */}
-        {mode === 'freeroam' && (
-          <div className="flex justify-between text-[9px] font-mono text-[#FFE08A] pt-0.5">
-            <span>RING {ringIdx}/{ringTotal}</span>
-            <span>{ringTimer.toFixed(1)}s{ringBestTime !== null ? ` (BEST ${ringBestTime.toFixed(1)}s)` : ''}</span>
-          </div>
-        )}
       </div>
 
       {/* Bottom-right Speed / Gas / Hook Indicators */}
-      <div className="fixed bottom-3.5 right-4 sm:right-5 flex items-center gap-3 px-3.5 py-2.5 rounded-full bg-[#0E1316]/78 backdrop-blur-md border border-[#E8DFCA]/24 text-[#EFE8D5] font-mono text-[10px]">
+      <div className="fixed bottom-3.5 right-4 sm:right-5 flex items-center gap-3 px-3.5 py-2.5 rounded-full bg-[#0E1316]/80 backdrop-blur-md border border-[#E8DFCA]/25 text-[#EFE8D5] font-mono text-[10px]">
         <div className="flex items-baseline gap-1 min-w-[48px]">
           <span ref={speedRef} className="text-sm font-semibold leading-none text-[#FBF4E4]">0</span>
           <span className="text-[8px] text-[#DFB86B]">KM/H</span>
