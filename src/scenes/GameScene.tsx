@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { Physics } from '@react-three/rapier';
 import * as THREE from 'three';
@@ -26,10 +26,20 @@ import { AttackTitanRig } from '../components/character/AttackTitanRig';
 import { useInputController } from '../systems/input/useInputController';
 import { useGamepad } from '../systems/input/useGamepad';
 
+const GpuPostProcessing = lazy(() => import('../components/world/GpuPostProcessing'));
+const GpuHdriEnvironment = lazy(() => import('../components/world/GpuHdriEnvironment'));
+
 function SceneContent() {
+  const quality = useGameStore((s) => s.quality);
+  const qCfg = QUALITY_PRESETS[quality];
   return (
     <>
       <Atmosphere />
+      {qCfg.useHdri && (
+        <Suspense fallback={null}>
+          <GpuHdriEnvironment />
+        </Suspense>
+      )}
       <Physics gravity={[0, PHYSICS_CONFIG.gravity, 0]} timeStep="vary">
         <WalledCity />
         <StableBarn />
@@ -48,6 +58,11 @@ function SceneContent() {
       <AttackTitanRig />
       <AerialRingCourse />
       <WorldInteractiveProps />
+      {qCfg.postProcessing && (
+        <Suspense fallback={null}>
+          <GpuPostProcessing />
+        </Suspense>
+      )}
     </>
   );
 }

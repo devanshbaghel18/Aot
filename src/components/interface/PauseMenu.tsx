@@ -22,9 +22,9 @@ const MOODS: Array<{ key: LightingMood; label: string }> = [
 ];
 
 const QUALITIES: Array<{ key: QualityPreset; label: string }> = [
-  { key: 'low', label: 'Low' },
+  { key: 'low', label: 'CPU Safe' },
   { key: 'balanced', label: 'Balanced' },
-  { key: 'high', label: 'High' },
+  { key: 'high', label: 'GPU Real' },
 ];
 
 export function PauseMenu() {

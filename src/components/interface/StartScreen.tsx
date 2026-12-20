@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { LOADOUT_LIST } from '../../config/loadouts';
+import { detectGpuInfo, QUALITY_PRESETS, type QualityPreset } from '../../config/qualityConfig';
 import { useGameStore } from '../../state/gameStore';
 
 export function StartScreen() {
@@ -9,7 +10,10 @@ export function StartScreen() {
   const setLoadout = useGameStore((s) => s.setLoadout);
   const modifiers = useGameStore((s) => s.modifiers);
   const toggleModifier = useGameStore((s) => s.toggleModifier);
+  const quality = useGameStore((s) => s.quality);
+  const setQuality = useGameStore((s) => s.setQuality);
   const bestRecord = useGameStore((s) => s.bestRecord);
+  const gpuInfo = detectGpuInfo();
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -115,6 +119,36 @@ export function StartScreen() {
               {label}
             </button>
           ))}
+        </div>
+
+        {/* Dual-Tier Graphics Selector (CPU Safe vs Balanced vs GPU Realistic) */}
+        <div className="stagger-in pointer-events-auto mt-3 flex flex-col items-center gap-1 font-mono text-[9px] uppercase tracking-[0.14em]">
+          <div className="flex flex-wrap items-center justify-center gap-1.5">
+            {(['low', 'balanced', 'high'] as QualityPreset[]).map((preset) => {
+              const p = QUALITY_PRESETS[preset];
+              const active = quality === preset;
+              return (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setQuality(preset)}
+                  title={p.shortDesc}
+                  className={`px-3 py-1 rounded-full border cursor-pointer transition-all ${
+                    active
+                      ? preset === 'high'
+                        ? 'bg-[#C9A258] border-[#FFE08A] text-[#0F1316] font-bold shadow'
+                        : 'bg-[#5CC8D7] border-[#B4F0F7] text-[#0F1316] font-bold shadow'
+                      : 'bg-[#12100E]/65 border-[#FFF4DC]/22 text-[#E8DFCA]/75 hover:border-[#FFF4DC]/55'
+                  }`}
+                >
+                  {p.label}
+                </button>
+              );
+            })}
+          </div>
+          <span className="text-[8px] text-[#E8DFCA]/60 tracking-[0.12em]">
+            {QUALITY_PRESETS[quality].shortDesc} · {gpuInfo.isDedicatedGpu ? 'Dedicated GPU detected' : 'CPU / iGPU detected'}
+          </span>
         </div>
 
         <div className="stagger-in pointer-events-auto mt-6 flex flex-wrap items-center justify-center gap-3">

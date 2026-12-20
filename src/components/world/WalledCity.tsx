@@ -3,8 +3,11 @@ import { ConvexHullCollider, CuboidCollider, CylinderCollider, RigidBody } from 
 import * as THREE from 'three';
 import { CITY_LAYOUT, type SupplyStationDef } from '../../data/cityLayout';
 import { WORLD_CONFIG } from '../../config/gameConfig';
+import { QUALITY_PRESETS } from '../../config/qualityConfig';
+import { useGameStore } from '../../state/gameStore';
 import { CanalWater } from './CanalWater';
 import { createCityMaterials } from './CityMaterials';
+import { loadRealPbrSet } from './RealPbrMaterials';
 
 /**
  * Unit gable prism geometry (width=1, height=1, depth=1, base at y=0)
@@ -117,6 +120,15 @@ const _dummy = new THREE.Object3D();
 export function WalledCity() {
   const materials = useMemo(() => createCityMaterials(), []);
   const unitGableGeo = useMemo(() => createUnitGableRoofGeometry(), []);
+  const quality = useGameStore((s) => s.quality);
+  const useRealPbr = QUALITY_PRESETS[quality].useRealPbr;
+
+  // Lazy-load real CC0 Poly Haven 1K PBR sets strictly in GPU Realistic Mode (zero cost in CPU Safe!)
+  useEffect(() => {
+    if (useRealPbr) {
+      void loadRealPbrSet(materials);
+    }
+  }, [materials, useRealPbr]);
 
   useEffect(() => {
     return () => {
@@ -405,18 +417,6 @@ export function WalledCity() {
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]} material={materials.plazaAccent} receiveShadow>
           <planeGeometry args={[WORLD_CONFIG.wallRadius * 2, 24]} />
         </mesh>
-
-        {[-1, 1].map((side) => (
-          <mesh
-            key={`bank-${side}`}
-            rotation={[-Math.PI / 2, 0, 0]}
-            position={[side * (WORLD_CONFIG.canalWidth * 0.5 + 8), 0.015, 0]}
-            material={materials.cobble}
-            receiveShadow
-          >
-            <planeGeometry args={[16, WORLD_CONFIG.wallRadius * 2]} />
-          </mesh>
-        ))}
 
         <CanalWater />
 

@@ -309,8 +309,9 @@ export function Atmosphere() {
     skyMaterial.uniforms.uHorizonColor.value.set(moodPalette.horizon);
     skyMaterial.uniforms.uSunColor.value.set(moodPalette.sun);
 
-    // Bake lightweight procedural Sky-Dome IBL environment map (0 ms/frame once baked!)
-    // Gives steel blades, ODM canisters, Armored bronze plates, and wet Colossal muscle real reflections.
+    // Bake lightweight procedural Sky-Dome IBL ONLY when real CC0 HDRI isn't active (CPU Safe / Balanced!)
+    if (qCfg.useHdri) return;
+
     const pmrem = new THREE.PMREMGenerator(gl);
     const envScene = new THREE.Scene();
     const envSky = new THREE.Mesh(
@@ -324,14 +325,15 @@ export function Atmosphere() {
     );
     envScene.add(groundBounce);
     const rt = pmrem.fromScene(envScene, 0.04);
-    const prevEnv = scene.environment;
     scene.environment = rt.texture;
-    prevEnv?.dispose?.();
     envSky.geometry.dispose();
     groundBounce.geometry.dispose();
     (groundBounce.material as THREE.Material).dispose();
     pmrem.dispose();
-  }, [gl, scene, skyMaterial, moodPalette]);
+    return () => {
+      rt.dispose();
+    };
+  }, [gl, scene, skyMaterial, moodPalette, qCfg.useHdri]);
 
   useFrame(({ clock }, delta) => {
     // Player-following tight 160m shadow frustum (texel-snapped = ~5x sharper & faster GPU pass!)
