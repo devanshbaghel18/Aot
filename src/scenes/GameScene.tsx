@@ -3,7 +3,7 @@ import { Canvas } from '@react-three/fiber';
 import { Physics } from '@react-three/rapier';
 import * as THREE from 'three';
 import { PHYSICS_CONFIG } from '../config/gameConfig';
-import { QUALITY_PRESETS } from '../config/qualityConfig';
+import { detectDefaultQuality, QUALITY_PRESETS } from '../config/qualityConfig';
 import { resetInputState, useGameStore } from '../state/gameStore';
 import { soundEngine } from '../systems/audio/soundEngine';
 import { Atmosphere } from '../components/world/Atmosphere';
@@ -114,15 +114,18 @@ export function GameScene() {
     };
   }, [canvasEl]);
 
+  const initialQuality = detectDefaultQuality();
+  const isLowStart = initialQuality === 'low';
+
   return (
     <div className="fixed inset-0 w-full h-full">
       <Canvas
         shadows={qCfg.shadows ? 'percentage' : false}
         dpr={qCfg.dpr}
-        camera={{ fov: 50, near: 0.25, far: 2400, position: [-20, 92, -195] }}
+        camera={{ fov: 50, near: 0.25, far: isLowStart ? 1350 : 2400, position: [-20, 92, -195] }}
         gl={{
-          antialias: true,
-          powerPreference: 'high-performance',
+          antialias: !isLowStart,
+          powerPreference: isLowStart ? 'default' : 'high-performance',
           toneMapping: THREE.ACESFilmicToneMapping,
           toneMappingExposure: 1.02,
         }}

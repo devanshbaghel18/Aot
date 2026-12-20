@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useRapier } from '@react-three/rapier';
 import { useGameStore } from '../../state/gameStore';
@@ -26,7 +26,26 @@ export function TelemetryCollector() {
   const frames = useRef(0);
   const dprAccum = useRef(0);
   const dprFrames = useRef(0);
-  const currentDprRef = useRef(Math.min(window.devicePixelRatio || 1, 1.5));
+  const startDpr =
+    quality === 'low'
+      ? 0.75
+      : quality === 'balanced'
+        ? Math.min(window.devicePixelRatio || 1, 1.25)
+        : Math.min(window.devicePixelRatio || 1, 1.5);
+  const currentDprRef = useRef(startDpr);
+
+  // Immediately snap DPR when quality tier changes (zero laggy opening seconds on 3x phones!)
+  useEffect(() => {
+    const target =
+      quality === 'low'
+        ? 0.75
+        : quality === 'balanced'
+          ? Math.min(window.devicePixelRatio || 1, 1.25)
+          : Math.min(window.devicePixelRatio || 1, 1.5);
+    currentDprRef.current = target;
+    liveTelemetry.currentDpr = target;
+    setDpr(target);
+  }, [quality, setDpr]);
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.25);

@@ -5,6 +5,7 @@ import { CITY_LAYOUT } from '../../data/cityLayout';
 import { playerRuntime, useGameStore } from '../../state/gameStore';
 import { soundEngine } from '../../systems/audio/soundEngine';
 import { liveTitans } from '../../systems/titans/titanTypes';
+import { useDeviceCapabilities } from '../../systems/input/useDeviceCapabilities';
 
 /**
  * High-speed AoT combat HUD updated via DOM refs & mini-radar canvas inside rAF
@@ -45,6 +46,7 @@ export function HUD() {
   const bossStateLabel = useGameStore((s) => s.bossStateLabel);
   const setPaused = useGameStore((s) => s.setPaused);
   const requestReset = useGameStore((s) => s.requestReset);
+  const { showTouchControls } = useDeviceCapabilities();
   const [muted, setMuted] = useState(soundEngine.isMuted());
 
   const reticleRef = useRef<HTMLDivElement>(null);
@@ -284,18 +286,25 @@ export function HUD() {
         }}
       />
 
-      {/* Top Bar */}
-      <header className="pointer-events-auto fixed top-0 left-0 right-0 flex items-center justify-between px-4 sm:px-6 py-3 bg-gradient-to-b from-[#0E1316]/70 to-transparent">
-        <div className="flex items-center gap-2.5 select-none">
-          <span className="w-2 h-2 bg-[#DFB86B] rotate-45 shrink-0" />
+      {/* Top Bar (safe-area aware) */}
+      <header
+        className="pointer-events-auto fixed top-0 left-0 right-0 flex items-center justify-between px-3 sm:px-6 py-2.5 bg-gradient-to-b from-[#0E1316]/70 to-transparent"
+        style={{
+          paddingTop: 'max(10px, env(safe-area-inset-top))',
+          paddingLeft: 'max(12px, env(safe-area-inset-left))',
+          paddingRight: 'max(12px, env(safe-area-inset-right))',
+        }}
+      >
+        <div className="flex items-start gap-2 select-none">
+          <span className="w-2 h-2 mt-1 bg-[#DFB86B] rotate-45 shrink-0" />
           <div className="leading-none">
-            <div className="font-display text-sm sm:text-base font-bold tracking-[0.14em] text-[#FBF4E4] drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
+            <div className="font-display text-xs sm:text-base font-bold tracking-[0.14em] text-[#FBF4E4] drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
               {mode === 'colossal' ? 'COLOSSAL RAID' : mode === 'hunt' ? `WAVE ${wave}` : 'FREE ROAM'}
-              <span className="ml-2.5 font-mono text-[11px] font-medium text-[#E87A6A]">
+              <span className="ml-2 font-mono text-[10px] sm:text-[11px] font-medium text-[#E87A6A]">
                 {titansAlive} TITAN{titansAlive === 1 ? '' : 'S'}
               </span>
             </div>
-            {mode !== 'freeroam' && kills > 0 && (
+            {mode !== 'freeroam' && kills > 0 && !showTouchControls && (
               <div className="text-[9px] font-mono tracking-[0.18em] text-[#E8DFCA]/75 uppercase mt-0.5">
                 {kills} KILL{kills === 1 ? '' : 'S'}
               </div>
@@ -306,10 +315,34 @@ export function HUD() {
                 {ringBestTime !== null ? ` (BEST ${ringBestTime.toFixed(1)}s)` : ''}
               </div>
             )}
+            {/* Compact Mobile Top-Left Vital Bars (keeps bottom corners 100% clear for thumbs!) */}
+            {showTouchControls && (
+              <div className="flex flex-wrap items-center gap-1 mt-1.5 font-mono text-[9px] text-[#EFE8D5]">
+                <div className="flex items-center gap-1 bg-[#0E1316]/85 px-1.5 py-0.5 rounded-full border border-[#E8DFCA]/20">
+                  <Heart className="w-2.5 h-2.5 shrink-0" style={{ color: hpColor }} />
+                  <div className="w-10 sm:w-14 h-1.5 bg-[#20292F] rounded-full overflow-hidden">
+                    <div className="h-full" style={{ width: `${hpRatio * 100}%`, backgroundColor: hpColor }} />
+                  </div>
+                </div>
+                <div className="flex items-center gap-1 bg-[#0E1316]/85 px-1.5 py-0.5 rounded-full border border-[#E8DFCA]/20">
+                  <Sword className="w-2.5 h-2.5 text-[#E6ECEF] shrink-0" />
+                  <div className="w-8 sm:w-10 h-1.5 bg-[#20292F] rounded-full overflow-hidden">
+                    <div ref={bladeFillRef} className="h-full w-full origin-left bg-[#E6ECEF]" />
+                  </div>
+                  <span className="text-[#DFB86B]">×{spareBlades}</span>
+                </div>
+                <div className="flex items-center gap-1 bg-[#0E1316]/85 px-1.5 py-0.5 rounded-full border border-[#6CC9D8]/30">
+                  <span className="text-[#6CC9D8]">G</span>
+                  <div className="w-8 sm:w-10 h-1.5 bg-[#20292F] rounded-full overflow-hidden">
+                    <div ref={gasFillRef} className="h-full w-full origin-left bg-[#6CC9D8]" />
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
-        <div className="flex items-center gap-2 font-mono text-[10px] uppercase">
+        <div className="flex items-center gap-1.5 sm:gap-2 font-mono text-[10px] uppercase shrink-0">
           {mode !== 'freeroam' && (
             <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#18120C]/85 border border-[#DFB86B]/35 text-[#FBF4E4]">
               <span className="text-[#FFE08A] font-bold text-xs">{rankGrade}</span>
@@ -376,12 +409,22 @@ export function HUD() {
         </div>
       )}
 
-      {/* Top-right Tactical Mini-Radar */}
-      <div className="hidden sm:flex fixed top-14 right-4 sm:right-5 flex-col items-center gap-1">
-        <canvas ref={radarCanvasRef} width={96} height={96} className="rounded-full shadow-lg" />
-        <span className="px-2 py-0.5 rounded-full bg-[#0E1316]/80 border border-[#E8DFCA]/15 font-mono text-[8px] tracking-[0.16em] text-[#EFE8D5] uppercase shadow">
-          <b className="text-[#E85A4A]">●</b> Titan · <b className="text-[#6CC9D8]">●</b> Depot · <b className="text-[#DFB86B]">●</b> Barn
-        </span>
+      {/* Top-right Tactical Mini-Radar (compact & legend-free on phones to save space!) */}
+      <div
+        className="flex fixed top-12 sm:top-14 flex-col items-center gap-1"
+        style={{ right: 'max(12px, env(safe-area-inset-right))' }}
+      >
+        <canvas
+          ref={radarCanvasRef}
+          width={showTouchControls ? 72 : 96}
+          height={showTouchControls ? 72 : 96}
+          className="rounded-full shadow-lg"
+        />
+        {!showTouchControls && (
+          <span className="px-2 py-0.5 rounded-full bg-[#0E1316]/80 border border-[#E8DFCA]/15 font-mono text-[8px] tracking-[0.16em] text-[#EFE8D5] uppercase shadow">
+            <b className="text-[#E85A4A]">●</b> Titan · <b className="text-[#6CC9D8]">●</b> Depot · <b className="text-[#DFB86B]">●</b> Barn
+          </span>
+        )}
       </div>
 
       {/* Directional Danger Warning Arc */}
@@ -422,18 +465,18 @@ export function HUD() {
         />
       </div>
 
-      {/* Contextual World Interaction Prompts */}
-      {nearDepotName && !grabbedActive && (
+      {/* Contextual World Interaction Prompts (desktop only — phones get real touch buttons!) */}
+      {!showTouchControls && nearDepotName && !grabbedActive && (
         <div className="fixed bottom-24 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full bg-[#0F2A30]/90 border border-[#6CC9D8] text-[#CCF4FA] font-mono text-[11px] tracking-[0.14em] uppercase shadow-xl whitespace-nowrap">
           Hold <b className="text-white">E</b> · Refill ({nearDepotName})
         </div>
       )}
-      {nearCannonIdx >= 0 && !nearDepotName && !grabbedActive && (
+      {!showTouchControls && nearCannonIdx >= 0 && !nearDepotName && !grabbedActive && (
         <div className="fixed bottom-24 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full bg-[#2A1D12]/90 border border-[#DFB86B] text-[#FFE8B8] font-mono text-[11px] tracking-[0.14em] uppercase shadow-xl whitespace-nowrap">
           Press <b className="text-white">E</b> · Fire Cannon
         </div>
       )}
-      {nearHorseName && !onHorse && !nearDepotName && nearCannonIdx < 0 && !grabbedActive && (
+      {!showTouchControls && nearHorseName && !onHorse && !nearDepotName && nearCannonIdx < 0 && !grabbedActive && (
         <div className="fixed bottom-24 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full bg-[#251C14]/90 border border-[#DFB86B] text-[#F5DFB0] font-mono text-[11px] tracking-[0.14em] uppercase shadow-xl whitespace-nowrap">
           Press <b className="text-white">H / E</b> · Mount {nearHorseName}
         </div>
@@ -441,9 +484,9 @@ export function HUD() {
 
       {/* Dramatic Titan Grab Escape QTE Overlay! */}
       {grabbedActive && (
-        <div className="fixed top-1/2 left-1/2 -translate-x-1/2 translate-y-12 z-40 w-80 px-5 py-4 rounded-2xl bg-[#2A0808]/95 border-2 border-[#FF4A3D] text-center shadow-2xl font-mono space-y-2.5">
+        <div className="fixed top-1/2 left-1/2 -translate-x-1/2 translate-y-12 z-40 w-72 sm:w-80 px-5 py-4 rounded-2xl bg-[#2A0808]/95 border-2 border-[#FF4A3D] text-center shadow-2xl font-mono space-y-2.5">
           <div className="text-xs font-bold tracking-[0.22em] text-[#FFB2A8] uppercase animate-pulse leading-snug">
-            GRABBED! MASH [SPACE / F]
+            {showTouchControls ? 'GRABBED! TAP SLASH / JUMP' : 'GRABBED! MASH [SPACE / F]'}
           </div>
           <div className="h-3 bg-[#160505] rounded-full overflow-hidden border border-[#FF4A3D]/40">
             <div
@@ -452,12 +495,13 @@ export function HUD() {
             />
           </div>
           <div className="text-[10px] tracking-[0.14em] text-[#8CE2F2] uppercase leading-snug pb-0.5">
-            Or press <b>[B]</b> for Ally Rescue
+            {showTouchControls ? 'Or tap RESCUE!' : <>Or press <b>[B]</b> for Ally Rescue</>}
           </div>
         </div>
       )}
 
-      {/* Minimal Bottom-left Combat Cluster */}
+      {/* Minimal Bottom-left Combat Cluster (desktop only — moved to top strip on phones!) */}
+      {!showTouchControls && (
       <div className="fixed bottom-3.5 left-4 sm:left-5 flex flex-col gap-1.5 px-3.5 py-2.5 rounded-2xl bg-[#0E1316]/90 backdrop-blur-md border border-[#E8DFCA]/25 text-[#EFE8D5] font-mono text-[10px] min-w-[168px] shadow-xl">
         <div className="flex items-center gap-2">
           <Heart className="w-3.5 h-3.5 shrink-0" style={{ color: hpColor }} />
@@ -517,8 +561,10 @@ export function HUD() {
           </div>
         )}
       </div>
+      )}
 
-      {/* Bottom-right Speed / Gas / Hook Indicators */}
+      {/* Bottom-right Speed / Gas / Hook Indicators (desktop only) */}
+      {!showTouchControls && (
       <div className="fixed bottom-3.5 right-4 sm:right-5 flex items-center gap-3 px-3.5 py-2.5 rounded-full bg-[#0E1316]/80 backdrop-blur-md border border-[#E8DFCA]/25 text-[#EFE8D5] font-mono text-[10px]">
         <div className="flex items-baseline gap-1 min-w-[48px]">
           <span ref={speedRef} className="text-sm font-semibold leading-none text-[#FBF4E4]">0</span>
@@ -550,6 +596,7 @@ export function HUD() {
           </span>
         </div>
       </div>
+      )}
     </div>
   );
 }

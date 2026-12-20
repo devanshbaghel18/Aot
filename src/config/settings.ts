@@ -1,8 +1,11 @@
+export type TouchControlsMode = 'auto' | 'on' | 'off';
+
 export interface GameSettings {
   mouseSensitivity: number; // multiplier 0.4 .. 2.0
   fovOffset: number; // -8 .. +16 degrees
   invertY: boolean;
   masterVolume: number; // 0 .. 1
+  touchControls: TouchControlsMode;
 }
 
 export interface ChallengeModifiers {
@@ -20,6 +23,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   fovOffset: 0,
   invertY: false,
   masterVolume: 0.5,
+  touchControls: 'auto',
 };
 
 export function loadSettings(): GameSettings {

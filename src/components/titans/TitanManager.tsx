@@ -71,7 +71,7 @@ function createTitan(kind: TitanClass, x: number, z: number): LiveTitan {
   return titan;
 }
 
-function buildWave(waveNum: number, mode: string, allAbnormals = false): LiveTitan[] {
+function buildWave(waveNum: number, mode: string, allAbnormals = false, maxCap = 14): LiveTitan[] {
   const list: LiveTitan[] = [];
 
   if (mode === 'colossal') {
@@ -82,7 +82,7 @@ function buildWave(waveNum: number, mode: string, allAbnormals = false): LiveTit
     return list;
   }
 
-  const total = Math.min(14, 5 + waveNum * 2);
+  const total = Math.min(maxCap, 5 + waveNum * 2);
   for (let i = 0; i < total; i++) {
     let kind: TitanClass = 'standard';
     if (allAbnormals) kind = i % 3 === 0 ? 'crawler' : 'abnormal';
@@ -136,8 +136,10 @@ export function TitanManager() {
 
   const spawnWave = useCallback(
     (waveNum: number) => {
-      const allAbnormals = useGameStore.getState().modifiers.allAbnormals;
-      const fresh = buildWave(waveNum, mode, allAbnormals);
+      const st = useGameStore.getState();
+      const allAbnormals = st.modifiers.allAbnormals;
+      const cap = st.quality === 'low' ? 8 : 14;
+      const fresh = buildWave(waveNum, mode, allAbnormals, cap);
       liveTitans.length = 0;
       liveTitans.push(...fresh);
       setRenderList([...fresh]);

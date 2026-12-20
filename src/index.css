@@ -11,6 +11,11 @@
     margin: 0;
     padding: 0;
     overflow: hidden;
+    overscroll-behavior: none;
+    touch-action: manipulation;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
     background-color: #14100d;
     font-family: 'Barlow', system-ui, -apple-system, sans-serif;
     color-scheme: dark;

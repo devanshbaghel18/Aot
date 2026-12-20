@@ -118,10 +118,10 @@ const _dummy = new THREE.Object3D();
  * while preserving 100% of the visual architecture and exact Rapier physics!
  */
 export function WalledCity() {
-  const materials = useMemo(() => createCityMaterials(), []);
-  const unitGableGeo = useMemo(() => createUnitGableRoofGeometry(), []);
   const quality = useGameStore((s) => s.quality);
   const useRealPbr = QUALITY_PRESETS[quality].useRealPbr;
+  const materials = useMemo(() => createCityMaterials(quality === 'low'), [quality]);
+  const unitGableGeo = useMemo(() => createUnitGableRoofGeometry(), []);
 
   // Lazy-load real CC0 Poly Haven 1K PBR sets strictly in GPU Realistic Mode (zero cost in CPU Safe!)
   useEffect(() => {

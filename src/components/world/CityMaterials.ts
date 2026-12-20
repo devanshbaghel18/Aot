@@ -370,7 +370,7 @@ export interface CityMaterialSet {
   dispose: () => void;
 }
 
-export function createCityMaterials(): CityMaterialSet {
+export function createCityMaterials(lite = false): CityMaterialSet {
   // Unified Milestone 07 palette: weathered limestone cream, aged slate-plaster, muted olive-stone, charcoal guild masonry
   const f0 = buildFacadeTextures('#D4CCC0', '#382C23', '#8B857B', 11);
   const f1 = buildFacadeTextures('#BDB4A4', '#312720', '#7D786F', 23);
@@ -394,15 +394,18 @@ export function createCityMaterials(): CityMaterialSet {
     terra.map, terra.bumpMap, slate.map, slate.bumpMap,
     cobble.map, cobble.bumpMap, cobble.roughnessMap, grassTex,
   ];
+  if (lite) {
+    textures.forEach((t) => { t.anisotropy = 1; });
+  }
 
   const plasters = [f0, f1, f2, f3].map(
     (f) =>
       new THREE.MeshStandardMaterial({
         map: f.map,
-        bumpMap: f.bumpMap,
+        bumpMap: lite ? null : f.bumpMap,
         bumpScale: 0.16,
-        roughnessMap: f.roughnessMap,
-        roughness: 1.0,
+        roughnessMap: lite ? null : f.roughnessMap,
+        roughness: lite ? 0.88 : 1.0,
         metalness: 0.08,
       }),
   );
@@ -410,7 +413,7 @@ export function createCityMaterials(): CityMaterialSet {
   const stoneWall = new THREE.MeshStandardMaterial({
     color: '#C2BCB2',
     map: wall.map,
-    bumpMap: wall.bumpMap,
+    bumpMap: lite ? null : wall.bumpMap,
     bumpScale: 0.24,
     roughness: 0.9,
     metalness: 0.04,
@@ -419,7 +422,7 @@ export function createCityMaterials(): CityMaterialSet {
   const stoneTower = new THREE.MeshStandardMaterial({
     color: '#C2BCB2',
     map: tower.map,
-    bumpMap: tower.bumpMap,
+    bumpMap: lite ? null : tower.bumpMap,
     bumpScale: 0.2,
     roughness: 0.88,
     metalness: 0.05,
@@ -433,7 +436,7 @@ export function createCityMaterials(): CityMaterialSet {
 
   const roofTerracotta = new THREE.MeshStandardMaterial({
     map: terra.map,
-    bumpMap: terra.bumpMap,
+    bumpMap: lite ? null : terra.bumpMap,
     bumpScale: 0.18,
     roughness: 0.82,
     metalness: 0.06,
@@ -441,7 +444,7 @@ export function createCityMaterials(): CityMaterialSet {
 
   const roofSlate = new THREE.MeshStandardMaterial({
     map: slate.map,
-    bumpMap: slate.bumpMap,
+    bumpMap: lite ? null : slate.bumpMap,
     bumpScale: 0.16,
     roughness: 0.68,
     metalness: 0.16,
@@ -455,10 +458,10 @@ export function createCityMaterials(): CityMaterialSet {
 
   const cobbleMat = new THREE.MeshStandardMaterial({
     map: cobble.map,
-    bumpMap: cobble.bumpMap,
+    bumpMap: lite ? null : cobble.bumpMap,
     bumpScale: 0.16,
-    roughnessMap: cobble.roughnessMap,
-    roughness: 1.0,
+    roughnessMap: lite ? null : cobble.roughnessMap,
+    roughness: lite ? 0.95 : 1.0,
     metalness: 0.05,
   });
 

@@ -210,6 +210,25 @@ export function PauseMenu() {
                   {settings.invertY ? 'ON' : 'OFF'}
                 </button>
               </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[#E8DFCA]/70">Touch UI</span>
+                <div className="flex items-center gap-1">
+                  {(['auto', 'on', 'off'] as const).map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => setSettings({ touchControls: m })}
+                      className={`px-2.5 py-1 rounded-full cursor-pointer ${
+                        (settings.touchControls ?? 'auto') === m
+                          ? 'bg-[#5CC8D7] text-[#0F1316] font-bold'
+                          : 'bg-[#1D2428] text-[#E8DFCA]/65'
+                      }`}
+                    >
+                      {m}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
           </div>
         )}
