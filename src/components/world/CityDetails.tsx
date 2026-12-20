@@ -119,38 +119,38 @@ export function CityDetails() {
 
   return (
     <group name="city-details">
-      <instancedMesh ref={trunkRef} args={[undefined, undefined, CITY_LAYOUT.trees.length]} castShadow receiveShadow>
-        <cylinderGeometry args={[0.24, 0.48, 4.0, 7]} />
+      <instancedMesh ref={trunkRef} args={[undefined, undefined, CITY_LAYOUT.trees.length]} receiveShadow>
+        <cylinderGeometry args={[0.24, 0.48, 4.0, 6]} />
         <meshStandardMaterial color="#453528" roughness={0.96} />
       </instancedMesh>
 
-      {/* 3-tier layered conifer pines */}
-      <instancedMesh ref={pineLowRef} args={[undefined, undefined, pineTrees.length]} castShadow receiveShadow>
-        <coneGeometry args={[2.5, 4.2, 7]} />
+      {/* 3-tier layered conifer pines (no redundant shadow passes on inner/top tiers) */}
+      <instancedMesh ref={pineLowRef} args={[undefined, undefined, pineTrees.length]} receiveShadow>
+        <coneGeometry args={[2.5, 4.2, 6]} />
         <meshStandardMaterial color="#2D422E" roughness={0.94} />
       </instancedMesh>
-      <instancedMesh ref={pineMidRef} args={[undefined, undefined, pineTrees.length]} castShadow receiveShadow>
-        <coneGeometry args={[2.2, 3.8, 7]} />
+      <instancedMesh ref={pineMidRef} args={[undefined, undefined, pineTrees.length]}>
+        <coneGeometry args={[2.2, 3.8, 6]} />
         <meshStandardMaterial color="#344B34" roughness={0.92} />
       </instancedMesh>
-      <instancedMesh ref={pineTopRef} args={[undefined, undefined, pineTrees.length]} castShadow>
-        <coneGeometry args={[1.8, 3.4, 7]} />
+      <instancedMesh ref={pineTopRef} args={[undefined, undefined, pineTrees.length]}>
+        <coneGeometry args={[1.8, 3.4, 5]} />
         <meshStandardMaterial color="#3B553B" roughness={0.9} />
       </instancedMesh>
 
-      {/* Organic 2-cluster broadleaf trees */}
-      <instancedMesh ref={broadMainRef} args={[undefined, undefined, broadTrees.length]} castShadow receiveShadow>
-        <dodecahedronGeometry args={[2.35, 1]} />
+      {/* Organic 2-cluster broadleaf trees (low-poly detail=0 saves huge triangle count!) */}
+      <instancedMesh ref={broadMainRef} args={[undefined, undefined, broadTrees.length]} receiveShadow>
+        <dodecahedronGeometry args={[2.35, 0]} />
         <meshStandardMaterial color="#415836" roughness={0.92} />
       </instancedMesh>
-      <instancedMesh ref={broadSubRef} args={[undefined, undefined, broadTrees.length]} castShadow receiveShadow>
-        <dodecahedronGeometry args={[2.0, 1]} />
+      <instancedMesh ref={broadSubRef} args={[undefined, undefined, broadTrees.length]}>
+        <dodecahedronGeometry args={[2.0, 0]} />
         <meshStandardMaterial color="#4B633D" roughness={0.9} />
       </instancedMesh>
 
       {/* Street lamps */}
-      <instancedMesh ref={lampPostRef} args={[undefined, undefined, CITY_LAYOUT.lamps.length]} castShadow>
-        <cylinderGeometry args={[0.09, 0.14, 4.3, 6]} />
+      <instancedMesh ref={lampPostRef} args={[undefined, undefined, CITY_LAYOUT.lamps.length]}>
+        <cylinderGeometry args={[0.09, 0.14, 4.3, 5]} />
         <meshStandardMaterial color="#262A2E" roughness={0.55} metalness={0.72} />
       </instancedMesh>
       <instancedMesh ref={lampBulbRef} args={[undefined, undefined, CITY_LAYOUT.lamps.length]}>

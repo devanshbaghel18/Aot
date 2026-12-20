@@ -263,3 +263,26 @@ export function getTitanMaterials(): TitanMaterialCache {
 
   return cached;
 }
+
+const pooledPureMaterials = new Map<string, THREE.MeshStandardMaterial>();
+
+/**
+ * Pooled Pure/Abnormal Titan skin & muscle materials keyed by hex + roughness.
+ * Eliminates per-wave GPU material leaks and redundant shader recompiles!
+ */
+export function getPooledPureMaterial(color: string, roughness = 0.72): THREE.MeshStandardMaterial {
+  const key = `${color}_${roughness.toFixed(2)}`;
+  const existing = pooledPureMaterials.get(key);
+  if (existing) return existing;
+  const base = getTitanMaterials();
+  const mat = new THREE.MeshStandardMaterial({
+    color,
+    map: base.pureSkinBaseMap,
+    bumpMap: base.pureSkinBumpMap,
+    bumpScale: 0.016,
+    roughness,
+    metalness: 0.03,
+  });
+  pooledPureMaterials.set(key, mat);
+  return mat;
+}

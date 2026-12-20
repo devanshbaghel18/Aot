@@ -17,6 +17,7 @@ interface Particle {
 }
 
 const _dummy = new THREE.Object3D();
+const _tmpVec = new THREE.Vector3();
 
 function makePool(count: number): Particle[] {
   return Array.from({ length: count }, () => ({
@@ -57,14 +58,10 @@ export function VfxParticles() {
         p.pos.copy(ev.position);
         p.vel
           .copy(ev.normal)
-          .multiplyScalar(4 + Math.random() * 8)
-          .add(
-            new THREE.Vector3(
-              (Math.random() - 0.5) * 10,
-              Math.random() * 7,
-              (Math.random() - 0.5) * 10,
-            ),
-          );
+          .multiplyScalar(4 + Math.random() * 8);
+        p.vel.x += (Math.random() - 0.5) * 10;
+        p.vel.y += Math.random() * 7;
+        p.vel.z += (Math.random() - 0.5) * 10;
         p.life = 0;
         p.maxLife = 0.25 + Math.random() * 0.28;
         p.scale = 0.14 + Math.random() * 0.16;
@@ -80,13 +77,12 @@ export function VfxParticles() {
       for (const p of steamPool.current) {
         if (p.active) continue;
         p.active = true;
-        p.pos.copy(ev.position).add(
-          new THREE.Vector3(
-            (Math.random() - 0.5) * ev.scale * 1.4,
-            (Math.random() - 0.3) * ev.scale * 0.9,
-            (Math.random() - 0.5) * ev.scale * 1.4,
-          ),
+        _tmpVec.set(
+          (Math.random() - 0.5) * ev.scale * 1.4,
+          (Math.random() - 0.3) * ev.scale * 0.9,
+          (Math.random() - 0.5) * ev.scale * 1.4,
         );
+        p.pos.copy(ev.position).add(_tmpVec);
         p.vel.set(
           (Math.random() - 0.5) * 4.0,
           4.5 + Math.random() * 7.5,
@@ -108,25 +104,14 @@ export function VfxParticles() {
         for (const p of gasPool.current) {
           if (p.active) continue;
           p.active = true;
-          p.pos
-            .copy(playerRuntime.chestPosition)
-            .add(
-              new THREE.Vector3(
-                (Math.random() - 0.5) * 0.55,
-                (Math.random() - 0.5) * 0.25,
-                (Math.random() - 0.5) * 0.55,
-              ),
-            );
-          p.vel
-            .copy(playerRuntime.velocity)
-            .multiplyScalar(-0.22)
-            .add(
-              new THREE.Vector3(
-                (Math.random() - 0.5) * 2.5,
-                (Math.random() - 0.5) * 1.5,
-                (Math.random() - 0.5) * 2.5,
-              ),
-            );
+          p.pos.copy(playerRuntime.chestPosition);
+          p.pos.x += (Math.random() - 0.5) * 0.55;
+          p.pos.y += (Math.random() - 0.5) * 0.25;
+          p.pos.z += (Math.random() - 0.5) * 0.55;
+          p.vel.copy(playerRuntime.velocity).multiplyScalar(-0.22);
+          p.vel.x += (Math.random() - 0.5) * 2.5;
+          p.vel.y += (Math.random() - 0.5) * 1.5;
+          p.vel.z += (Math.random() - 0.5) * 2.5;
           p.life = 0;
           p.maxLife = 0.35 + Math.random() * 0.25;
           p.scale = 0.24 + Math.random() * 0.22;

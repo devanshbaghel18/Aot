@@ -4,8 +4,8 @@ import { useRapier } from '@react-three/rapier';
 import { useGameStore } from '../../state/gameStore';
 
 /**
- * Shared real measured renderer/physics telemetry updated ONLY when debug overlay is active.
- * Zero fake or estimated values.
+ * Shared real measured renderer/physics telemetry updated when debug overlay is active
+ * PLUS an automatic DPR (dynamic resolution) governor that keeps browser FPS smooth!
  */
 export const liveTelemetry = {
   fps: 0,
@@ -14,18 +14,50 @@ export const liveTelemetry = {
   triangles: 0,
   physicsBodies: 0,
   jsHeapMb: null as number | null,
+  currentDpr: 1,
 };
 
 export function TelemetryCollector() {
   const showDebug = useGameStore((s) => s.showDebugOverlay);
-  const { gl } = useThree();
+  const quality = useGameStore((s) => s.quality);
+  const { gl, setDpr } = useThree();
   const { world } = useRapier();
   const accum = useRef(0);
   const frames = useRef(0);
+  const dprAccum = useRef(0);
+  const dprFrames = useRef(0);
+  const currentDprRef = useRef(Math.min(window.devicePixelRatio || 1, 1.5));
 
   useFrame((_, delta) => {
+    const dt = Math.min(delta, 0.25);
+
+    // 1. Always-on gentle Auto-DPR governor (keeps Balanced/Low crisp AND locked near 60 FPS!)
+    dprAccum.current += dt;
+    dprFrames.current++;
+    if (dprAccum.current >= 1.8) {
+      const avgFps = dprFrames.current / dprAccum.current;
+      const maxDpr = quality === 'high' ? Math.min(window.devicePixelRatio || 1, 2) : quality === 'balanced' ? 1.5 : 1.0;
+      const minDpr = quality === 'low' ? 0.65 : 0.85;
+      let nextDpr = currentDprRef.current;
+
+      if (avgFps < 45 && nextDpr > minDpr) {
+        nextDpr = Math.max(minDpr, Number((nextDpr - 0.15).toFixed(2)));
+      } else if (avgFps >= 57 && nextDpr < maxDpr) {
+        nextDpr = Math.min(maxDpr, Number((nextDpr + 0.1).toFixed(2)));
+      }
+
+      if (Math.abs(nextDpr - currentDprRef.current) > 0.01) {
+        currentDprRef.current = nextDpr;
+        setDpr(nextDpr);
+      }
+      liveTelemetry.currentDpr = currentDprRef.current;
+      dprAccum.current = 0;
+      dprFrames.current = 0;
+    }
+
+    // 2. Detailed telemetry when F3 debug overlay is visible
     if (!showDebug) return;
-    accum.current += delta;
+    accum.current += dt;
     frames.current++;
     if (accum.current < 0.35) return;
 

@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import type { LiveTitan } from '../../systems/titans/titanTypes';
 import { ColossalModel, type ColossalPoseRefs } from './ColossalModel';
 import { ArmoredModel, BeastModel } from './ShifterModels';
-import { getTitanMaterials } from './TitanMaterials';
+import { getPooledPureMaterial, getTitanMaterials } from './TitanMaterials';
+import { ContactShadow } from '../character/ContactShadow';
 
 /**
  * Renders an articulated Pure, Abnormal, Crawler, or live Colossal Boss Titan
@@ -22,29 +23,8 @@ export function TitanEntity({ titan }: { titan: LiveTitan }) {
   const colossalPoseRef = useRef<ColossalPoseRefs>({});
 
   const mats = useMemo(() => getTitanMaterials(), []);
-  const skinMat = useMemo(
-    () =>
-      new THREE.MeshStandardMaterial({
-        color: titan.skin,
-        map: mats.pureSkinBaseMap,
-        bumpMap: mats.pureSkinBumpMap,
-        bumpScale: 0.015,
-        roughness: 0.68,
-        metalness: 0.03,
-      }),
-    [titan.skin, mats.pureSkinBaseMap, mats.pureSkinBumpMap],
-  );
-  const muscleMat = useMemo(
-    () =>
-      new THREE.MeshStandardMaterial({
-        color: titan.muscle,
-        map: mats.pureSkinBaseMap,
-        bumpMap: mats.pureSkinBumpMap,
-        bumpScale: 0.02,
-        roughness: 0.78,
-      }),
-    [titan.muscle, mats.pureSkinBaseMap, mats.pureSkinBumpMap],
-  );
+  const skinMat = useMemo(() => getPooledPureMaterial(titan.skin, 0.68), [titan.skin]);
+  const muscleMat = useMemo(() => getPooledPureMaterial(titan.muscle, 0.78), [titan.muscle]);
 
   useFrame(() => {
     const root = rootRef.current;
@@ -252,6 +232,8 @@ export function TitanEntity({ titan }: { titan: LiveTitan }) {
 
   return (
     <group ref={rootRef} scale={titan.height} name={`titan-${titan.id}`}>
+      {/* Grounded contact shadow disc (cheap grounding even when real shadows are off) */}
+      <ContactShadow radius={0.32} y={0.008} opacity={0.55} />
       {/* Articulated Legs */}
       <group ref={leftLegRef} position={[-0.09, 0.46, 0]}>
         <mesh position={[0, -0.12, 0]} material={skinMat} castShadow>

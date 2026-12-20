@@ -34,6 +34,7 @@ export function DebugTelemetry() {
         <div className="flex justify-between"><span>JS HEAP</span><span>{liveTelemetry.jsHeapMb} MB</span></div>
       )}
       <div className="flex justify-between"><span>QUALITY</span><span className="uppercase text-[#C9A258]">{quality}</span></div>
+      <div className="flex justify-between"><span>AUTO DPR</span><span>{liveTelemetry.currentDpr.toFixed(2)}×</span></div>
       <div className="border-t border-[#E8DFCA]/12 mt-1.5 pt-1.5 flex justify-between">
         <span>STATE</span><span className="uppercase text-[#7ECAD6]">{playerRuntime.traversalState}</span>
       </div>

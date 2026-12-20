@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { playerRuntime } from '../../state/gameStore';
 import { PALETTE } from '../../config/gameConfig';
 import { ODMRig } from './ODMRig';
+import { ContactShadow } from './ContactShadow';
 
 function lerpAngle(current: number, target: number, t: number): number {
   let diff = target - current;
@@ -193,6 +194,7 @@ export function ScoutCharacter() {
 
   return (
     <group ref={rootRef} name="scout-character">
+      <ContactShadow radius={0.9} y={0.08} opacity={0.48} />
       <group ref={bodyTiltRef}>
         <ODMRig />
 

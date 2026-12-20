@@ -107,7 +107,7 @@ export function GameScene() {
           antialias: true,
           powerPreference: 'high-performance',
           toneMapping: THREE.ACESFilmicToneMapping,
-          toneMappingExposure: 0.94,
+          toneMappingExposure: 1.02,
         }}
         onCreated={({ gl }) => {
           setCanvasEl(gl.domElement);

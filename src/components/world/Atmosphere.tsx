@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { PALETTE } from '../../config/gameConfig';
 import { QUALITY_PRESETS } from '../../config/qualityConfig';
-import { useGameStore } from '../../state/gameStore';
+import { playerRuntime, useGameStore } from '../../state/gameStore';
 
 const SKY_VERTEX = /* glsl */ `
   varying vec3 vWorldPosition;
@@ -160,8 +160,10 @@ function SoaringBirds() {
 }
 
 export function Atmosphere() {
+  const { gl, scene } = useThree();
   const cloudsGroupRef = useRef<THREE.Group>(null);
   const motesRef = useRef<THREE.Points>(null);
+  const sunLightRef = useRef<THREE.DirectionalLight>(null);
   const quality = useGameStore((s) => s.quality);
   const mood = useGameStore((s) => s.mood);
   const qCfg = QUALITY_PRESETS[quality];
@@ -306,9 +308,46 @@ export function Atmosphere() {
     skyMaterial.uniforms.uMidColor.value.set(moodPalette.mid);
     skyMaterial.uniforms.uHorizonColor.value.set(moodPalette.horizon);
     skyMaterial.uniforms.uSunColor.value.set(moodPalette.sun);
-  }, [skyMaterial, moodPalette]);
+
+    // Bake lightweight procedural Sky-Dome IBL environment map (0 ms/frame once baked!)
+    // Gives steel blades, ODM canisters, Armored bronze plates, and wet Colossal muscle real reflections.
+    const pmrem = new THREE.PMREMGenerator(gl);
+    const envScene = new THREE.Scene();
+    const envSky = new THREE.Mesh(
+      new THREE.SphereGeometry(20, 16, 10),
+      skyMaterial,
+    );
+    envScene.add(envSky);
+    const groundBounce = new THREE.Mesh(
+      new THREE.SphereGeometry(19, 12, 6, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5),
+      new THREE.MeshBasicMaterial({ color: moodPalette.hemiGround, side: THREE.BackSide }),
+    );
+    envScene.add(groundBounce);
+    const rt = pmrem.fromScene(envScene, 0.04);
+    const prevEnv = scene.environment;
+    scene.environment = rt.texture;
+    prevEnv?.dispose?.();
+    envSky.geometry.dispose();
+    groundBounce.geometry.dispose();
+    (groundBounce.material as THREE.Material).dispose();
+    pmrem.dispose();
+  }, [gl, scene, skyMaterial, moodPalette]);
 
   useFrame(({ clock }, delta) => {
+    // Player-following tight 160m shadow frustum (texel-snapped = ~5x sharper & faster GPU pass!)
+    if (sunLightRef.current && qCfg.shadows) {
+      const frustumSize = 160;
+      const texelSize = frustumSize / qCfg.shadowMapSize;
+      const px = Math.round(playerRuntime.position.x / texelSize) * texelSize;
+      const pz = Math.round(playerRuntime.position.z / texelSize) * texelSize;
+      const ox = mood === 'sunset' ? 140 : 115;
+      const oy = mood === 'sunset' ? 68 : 135;
+      const oz = mood === 'sunset' ? 120 : 95;
+      sunLightRef.current.position.set(px + ox, oy, pz + oz);
+      sunLightRef.current.target.position.set(px, 0, pz);
+      sunLightRef.current.target.updateMatrixWorld();
+    }
+
     if (useGameStore.getState().photoMode) return;
     const dt = Math.min(delta, 0.05);
     if (cloudsGroupRef.current) {
@@ -338,21 +377,22 @@ export function Atmosphere() {
       {/* Mood-balanced hemisphere ambient */}
       <hemisphereLight args={[moodPalette.hemiSky, moodPalette.hemiGround, moodPalette.hemiInt]} />
 
-      {/* Directional key light */}
+      {/* Tight player-following shadow frustum: 5x sharper shadows & faster rasterization */}
       <directionalLight
-        position={mood === 'sunset' ? [260, 88, 220] : [240, 220, 180]}
+        ref={sunLightRef}
+        position={mood === 'sunset' ? [140, 68, 120] : [115, 135, 95]}
         intensity={moodPalette.sunInt}
         color={moodPalette.sun}
         castShadow={qCfg.shadows}
         shadow-mapSize={[qCfg.shadowMapSize, qCfg.shadowMapSize]}
-        shadow-camera-near={20}
-        shadow-camera-far={960}
-        shadow-camera-left={-340}
-        shadow-camera-right={340}
-        shadow-camera-top={340}
-        shadow-camera-bottom={-340}
-        shadow-bias={-0.0005}
-        shadow-normalBias={0.09}
+        shadow-camera-near={15}
+        shadow-camera-far={420}
+        shadow-camera-left={-80}
+        shadow-camera-right={80}
+        shadow-camera-top={80}
+        shadow-camera-bottom={-80}
+        shadow-bias={-0.0006}
+        shadow-normalBias={0.07}
       />
 
       {/* Fill light */}

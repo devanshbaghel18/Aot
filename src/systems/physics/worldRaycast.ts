@@ -17,6 +17,7 @@ export interface WorldRayHit {
 const _origin = { x: 0, y: 0, z: 0 };
 const _dir = { x: 0, y: 0, z: 0 };
 const _toSphere = new THREE.Vector3();
+const _candDir = new THREE.Vector3();
 
 function intersectRaySphere(
   origin: THREE.Vector3,
@@ -180,20 +181,19 @@ export function castAimAssistedGrappleRay(
     return direct;
   }
 
-  const candidateDir = new THREE.Vector3();
   const sampleCount = 6;
 
   for (let r = 1; r < ODM_CONFIG.hookAimAssistAngles.length; r++) {
     const angle = ODM_CONFIG.hookAimAssistAngles[r];
     for (let i = 0; i < sampleCount; i++) {
       const theta = (i / sampleCount) * Math.PI * 2;
-      candidateDir
+      _candDir
         .copy(direction)
         .addScaledVector(rightAxis, Math.cos(theta) * Math.sin(angle))
         .addScaledVector(upAxis, Math.sin(theta) * Math.sin(angle))
         .normalize();
 
-      const res = castGrappleRay(world, RayCtor, origin, candidateDir, maxDist, excludeCollider);
+      const res = castGrappleRay(world, RayCtor, origin, _candDir, maxDist, excludeCollider);
       if (res.hit) {
         return res;
       }
