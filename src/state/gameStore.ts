@@ -188,7 +188,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   buddyCooldown: 0,
 
   settings: loadSettings(),
-  modifiers: { hardcore: false, realismGas: false, allAbnormals: false, nightFog: false },
+  modifiers: { hardcore: false, realismGas: false, infiniteGas: false, allAbnormals: false, nightFog: false },
 
   ringIdx: 0,
   ringTotal: 14,
@@ -541,6 +541,7 @@ export interface PlayerRuntimeState {
   spareBlades: number;
   thunderSpears: number;
   slashTimer: number;
+  spinSlashTimer: number;
   slashCooldown: number;
   cannonCooldown: number;
   reloadTimer: number;
@@ -623,6 +624,7 @@ export const playerRuntime: PlayerRuntimeState = {
   spareBlades: COMBAT_CONFIG.spareBladePairs,
   thunderSpears: 2,
   slashTimer: 0,
+  spinSlashTimer: 0,
   slashCooldown: 0,
   cannonCooldown: 0,
   reloadTimer: 0,

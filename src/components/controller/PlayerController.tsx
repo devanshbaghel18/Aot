@@ -488,7 +488,8 @@ export function PlayerController() {
         );
         soundEngine.playHookLaunch();
         soundEngine.playAnchorImpact();
-        triggerSparkBurst(aimTarget.point, aimTarget.normal, aimTarget.titanId ? '#FF9A76' : '#7CE8FF');
+        triggerSparkBurst(aimTarget.point, aimTarget.normal, aimTarget.titanId ? '#FF7A52' : aimTarget.label === 'TREE' ? '#A67A4B' : '#E8DFCA');
+        triggerSteamBurst(aimTarget.point, aimTarget.titanId ? 1.1 : 0.75, aimTarget.titanId ? 3 : 2);
         playerRuntime.cameraShake = Math.max(playerRuntime.cameraShake, 0.22);
       }
     }
@@ -504,7 +505,8 @@ export function PlayerController() {
         );
         soundEngine.playHookLaunch();
         soundEngine.playAnchorImpact();
-        triggerSparkBurst(aimTarget.point, aimTarget.normal, aimTarget.titanId ? '#FF9A76' : '#FFE08A');
+        triggerSparkBurst(aimTarget.point, aimTarget.normal, aimTarget.titanId ? '#FF7A52' : aimTarget.label === 'TREE' ? '#A67A4B' : '#FFE08A');
+        triggerSteamBurst(aimTarget.point, aimTarget.titanId ? 1.1 : 0.75, aimTarget.titanId ? 3 : 2);
         playerRuntime.cameraShake = Math.max(playerRuntime.cameraShake, 0.22);
       }
     }
@@ -533,11 +535,25 @@ export function PlayerController() {
         } else {
           playerRuntime.slashTimer = COMBAT_CONFIG.slashDuration;
           playerRuntime.slashCooldown = loadoutSpec.slashCooldown;
+          const prevDur = playerRuntime.bladeDurability;
           playerRuntime.bladeDurability = Math.max(
             0,
             playerRuntime.bladeDurability - COMBAT_CONFIG.bladeCostPerSlash,
           );
           soundEngine.playBladeSlash();
+
+          // 3-Segment Box-Cutter Snap-Blade feedback when crossing 66% / 33% / 0%
+          const prevSeg = Math.ceil(prevDur / 33.4);
+          const nextSeg = Math.ceil(playerRuntime.bladeDurability / 33.4);
+          if (nextSeg < prevSeg && !playerRuntime.shifterActive) {
+            soundEngine.playHookRelease();
+            triggerSparkBurst(playerRuntime.chestPosition, new THREE.Vector3(0, 1, 0), '#FFE8A0');
+            spawnDamagePopup(
+              playerRuntime.chestPosition.clone().add(new THREE.Vector3(0, 1.4, 0)),
+              nextSeg <= 0 ? 'BLADE BROKEN! [Q]' : `SNAP! ${nextSeg}/3`,
+              nextSeg <= 0 ? '#FF5A4E' : '#FFE08A',
+            );
+          }
 
           if (!isGrounded && playerRuntime.gas >= 6) {
             _vel.addScaledVector(_camForward, 8.5);
@@ -546,9 +562,22 @@ export function PlayerController() {
 
           const dullFactor = playerRuntime.bladeDurability < 25 ? 0.32 : 1.0;
           const speedKmh = playerRuntime.speed * 3.6;
+
+          // Levi-Style Titan-Orbit Spin Slash when hooked to a Titan & strafing at speed!
+          const hookedToTitan =
+            playerRuntime.hooks.left.attachedTitanId !== null ||
+            playerRuntime.hooks.right.attachedTitanId !== null;
+          const strafing = inputState.left || inputState.right || Math.abs(inputState.touchAxisX) > 0.3;
+          const isSpinSlash = !playerRuntime.shifterActive && hookedToTitan && strafing && speedKmh >= 48;
+          if (isSpinSlash) {
+            playerRuntime.spinSlashTimer = 0.36;
+            triggerSteamBurst(playerRuntime.chestPosition, 1.4, 4);
+            soundEngine.playGasBurst();
+          }
+          const spinMult = isSpinSlash ? 1.35 : 1.0;
           const speedMult = playerRuntime.shifterActive ? 1.45 : speedKmh < 32 ? 0.62 : 1.0;
-          const rawDmg = Math.round((120 + speedKmh * loadoutSpec.speedDamageScale) * dullFactor * speedMult);
-          const isCrit = speedKmh >= 75 && dullFactor >= 1.0;
+          const rawDmg = Math.round((120 + speedKmh * loadoutSpec.speedDamageScale) * dullFactor * speedMult * spinMult);
+          const isCrit = (speedKmh >= 75 || isSpinSlash) && dullFactor >= 1.0;
 
           let hitAny = false;
           for (const t of liveTitans) {
@@ -609,7 +638,9 @@ export function PlayerController() {
               const trickTag =
                 !isRearClean
                   ? 'GLANCING!'
-                  : speedKmh < 32 && !playerRuntime.shifterActive
+                  : isSpinSlash
+                    ? 'SPIN SLASH!'
+                    : speedKmh < 32 && !playerRuntime.shifterActive
                     ? 'WEAK CUT!'
                     : wallRunActive.current
                       ? 'WALL-RUN KILL!'
@@ -1034,7 +1065,8 @@ export function PlayerController() {
       }
     }
 
-    // 8. Short directional ODM gas burst (finite impulse — gravity ALWAYS wins without hooks!)
+    // 8. Short directional ODM gas burst (CANON finite Iceburst gas default; optional Arcade Gas Regen toggle!)
+    const prevExhausted = playerRuntime.gasExhausted;
     const gasRes = solveGasBurst(
       gasBurstRef.current,
       burstRequested,
@@ -1044,11 +1076,20 @@ export function PlayerController() {
       _wishDir,
       _vel,
       dt,
+      Boolean(store.modifiers.infiniteGas),
     );
     gasBurstRef.current = gasRes.state;
     playerRuntime.gas = gasRes.state.gas;
     playerRuntime.gasExhausted = gasRes.state.gas < ODM_CONFIG.burstGasCost;
     playerRuntime.boosting = gasRes.puffActive;
+
+    if (burstRequested && !gasRes.fired && playerRuntime.gasExhausted && !prevExhausted) {
+      spawnDamagePopup(
+        playerRuntime.chestPosition.clone().add(new THREE.Vector3(0, 1.4, 0)),
+        'LOW GAS! [DEPOT]',
+        '#E09F3E',
+      );
+    }
 
     if (gasRes.fired) {
       soundEngine.playGasBurst();

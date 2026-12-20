@@ -43,9 +43,9 @@ export const ODM_CONFIG = {
   tensionStiffness: 44,
   tensionDamping: 0.88,
 
-  // Directional GAS BURSTS
+  // Directional GAS BURSTS (canon finite Iceburst gas — refills strictly at Supply Depots!)
   maxGas: 100,
-  burstGasCost: 16,
+  burstGasCost: 11,
   burstDuration: 0.22,
   burstCooldown: 0.35,
   burstImpulseForward: 14.5,

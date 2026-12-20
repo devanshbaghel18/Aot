@@ -8,6 +8,7 @@ const _dir = new THREE.Vector3();
 const _blendDir = new THREE.Vector3();
 const _tangent = new THREE.Vector3();
 const _up = new THREE.Vector3(0, 1, 0);
+const _velocityDelta = new THREE.Vector3();
 
 export interface GrappleStepResult {
   activeCount: number;
@@ -72,7 +73,8 @@ export function solveGrapplePhysics(
   wishDir: THREE.Vector3,
   reelingOut = false,
 ): GrappleStepResult {
-  const velocityDelta = new THREE.Vector3();
+  _velocityDelta.set(0, 0, 0);
+  const velocityDelta = _velocityDelta;
   const activeHooks: HookState[] = [];
   if (hooks.left.attached) activeHooks.push(hooks.left);
   if (hooks.right.attached) activeHooks.push(hooks.right);

@@ -359,8 +359,10 @@ export function HUD() {
                 </div>
                 <div className="flex items-center gap-1 bg-[#0E1316]/85 px-1.5 py-0.5 rounded-full border border-[#E8DFCA]/20">
                   <Sword className="w-2.5 h-2.5 text-[#E6ECEF] shrink-0" />
-                  <div className="w-8 sm:w-10 h-1.5 bg-[#20292F] rounded-full overflow-hidden">
+                  <div className="relative w-8 sm:w-10 h-1.5 bg-[#20292F] rounded-full overflow-hidden">
                     <div ref={bladeFillRef} className="h-full w-full origin-left bg-[#E6ECEF]" />
+                    <span className="absolute top-0 bottom-0 left-1/3 w-px bg-[#0E1316]/80 pointer-events-none" />
+                    <span className="absolute top-0 bottom-0 left-2/3 w-px bg-[#0E1316]/80 pointer-events-none" />
                   </div>
                   <span className="text-[#DFB86B]">×{spareBlades}</span>
                 </div>
@@ -596,12 +598,15 @@ export function HUD() {
 
         <div className="flex items-center gap-2">
           <Sword className="w-3.5 h-3.5 text-[#E6ECEF] shrink-0" />
-          <div className="flex-1 h-1.5 bg-[#20292F] rounded-full overflow-hidden">
+          <div className="relative flex-1 h-1.5 bg-[#20292F] rounded-full overflow-hidden">
             <div
               ref={bladeFillRef}
               className="h-full w-full origin-left bg-[#E6ECEF]"
               style={{ transform: 'scaleX(1)' }}
             />
+            {/* Box-cutter 3-segment snap-blade notches */}
+            <span className="absolute top-0 bottom-0 left-1/3 w-px bg-[#0E1316]/80 pointer-events-none" />
+            <span className="absolute top-0 bottom-0 left-2/3 w-px bg-[#0E1316]/80 pointer-events-none" />
           </div>
           <span className="w-7 text-right text-[10px] text-[#DFB86B]">×{spareBlades}</span>
         </div>

@@ -46,6 +46,15 @@ export const TRAVERSAL_CONFIG = {
 } as const;
 
 const _up = new THREE.Vector3(0, 1, 0);
+const _wrFwd = new THREE.Vector3();
+const _wrRight = new THREE.Vector3();
+const _wrDir = new THREE.Vector3();
+const _wrNormal = new THREE.Vector3();
+const _wrTangent = new THREE.Vector3();
+const _wrPoint = new THREE.Vector3();
+const _vtFwd = new THREE.Vector3();
+const _wrOrigin = { x: 0, y: 0, z: 0 };
+const _wrRayDir = { x: 0, y: 0, z: 0 };
 
 /**
  * Checks left and right lateral rays for a valid vertical wall-run surface.
@@ -60,14 +69,19 @@ export function detectWallRun(
   yaw: number,
   excludeCollider?: Collider | null,
 ): WallRunHit | null {
-  const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
-  const right = new THREE.Vector3().crossVectors(forward, _up).normalize();
+  _wrFwd.set(-Math.sin(yaw), 0, -Math.cos(yaw));
+  _wrRight.crossVectors(_wrFwd, _up).normalize();
 
-  const origin = { x: pos.x, y: pos.y + 0.15, z: pos.z };
+  _wrOrigin.x = pos.x;
+  _wrOrigin.y = pos.y + 0.15;
+  _wrOrigin.z = pos.z;
 
   for (const side of [-1, 1] as const) {
-    const dirVec = right.clone().multiplyScalar(side);
-    const ray = new RayCtor(origin, { x: dirVec.x, y: 0, z: dirVec.z });
+    _wrDir.copy(_wrRight).multiplyScalar(side);
+    _wrRayDir.x = _wrDir.x;
+    _wrRayDir.y = 0;
+    _wrRayDir.z = _wrDir.z;
+    const ray = new RayCtor(_wrOrigin, _wrRayDir);
     const hit = world.castRayAndGetNormal(
       ray,
       TRAVERSAL_CONFIG.wallCheckDist,
@@ -78,24 +92,24 @@ export function detectWallRun(
     );
     if (!hit) continue;
 
-    const normal = new THREE.Vector3(hit.normal.x, hit.normal.y, hit.normal.z).normalize();
+    _wrNormal.set(hit.normal.x, hit.normal.y, hit.normal.z).normalize();
     // Reject non-vertical surfaces (slopes, floors, ceilings)
-    if (Math.abs(normal.y) > 0.28) continue;
+    if (Math.abs(_wrNormal.y) > 0.28) continue;
 
     // Compute horizontal tangent along wall facing the player's current motion/forward
-    const tangent = new THREE.Vector3().crossVectors(_up, normal).normalize();
-    const refDir = wishDir.lengthSq() > 0.05 ? wishDir : velocity.lengthSq() > 1 ? velocity : forward;
-    if (tangent.dot(refDir) < 0) {
-      tangent.negate();
+    _wrTangent.crossVectors(_up, _wrNormal).normalize();
+    const refDir = wishDir.lengthSq() > 0.05 ? wishDir : velocity.lengthSq() > 1 ? velocity : _wrFwd;
+    if (_wrTangent.dot(refDir) < 0) {
+      _wrTangent.negate();
     }
 
-    const point = new THREE.Vector3(
-      origin.x + dirVec.x * hit.timeOfImpact,
-      origin.y,
-      origin.z + dirVec.z * hit.timeOfImpact,
+    _wrPoint.set(
+      _wrOrigin.x + _wrDir.x * hit.timeOfImpact,
+      _wrOrigin.y,
+      _wrOrigin.z + _wrDir.z * hit.timeOfImpact,
     );
 
-    return { side, normal, point, tangent };
+    return { side, normal: _wrNormal, point: _wrPoint, tangent: _wrTangent };
   }
 
   return null;
@@ -116,7 +130,8 @@ export function detectLedgeVault(
   excludeCollider?: Collider | null,
 ): VaultTarget | null {
   if (moveDir.lengthSq() < 0.04) return null;
-  const fwd = moveDir.clone().setY(0).normalize();
+  _vtFwd.copy(moveDir).setY(0).normalize();
+  const fwd = _vtFwd;
   const footY = pos.y - 0.9;
 
   // 1. Check solid face in front at obstacle waist height

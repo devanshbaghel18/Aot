@@ -263,6 +263,7 @@ export function StartScreen() {
                     ['hardcore', 'Hardcore (2× Dmg)'],
                     ['allAbnormals', 'All Abnormals'],
                     ['nightFog', 'Night Watch'],
+                    ['infiniteGas', 'Arcade Gas Regen'],
                   ] as const
                 ).map(([key, label]) => (
                   <button

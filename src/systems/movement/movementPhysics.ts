@@ -4,6 +4,7 @@ import { ODM_CONFIG, PHYSICS_CONFIG } from '../../config/gameConfig';
 const _forward = new THREE.Vector3();
 const _right = new THREE.Vector3();
 const _up = new THREE.Vector3(0, 1, 0);
+const _burstDir = new THREE.Vector3();
 
 /**
  * Computes normalized camera-relative horizontal movement direction from WASD / joystick inputs.
@@ -103,6 +104,7 @@ export function solveGasBurst(
   wishDir: THREE.Vector3,
   velocity: THREE.Vector3,
   dt: number,
+  infiniteGas = false,
 ): { state: GasBurstState; fired: boolean; puffActive: boolean } {
   let { gas, burstTimer, cooldownTimer } = state;
   let fired = false;
@@ -121,25 +123,26 @@ export function solveGasBurst(
     burstTimer = ODM_CONFIG.burstDuration;
     cooldownTimer = ODM_CONFIG.burstCooldown;
 
-    // Direction blends camera aim with WASD input for responsive course correction
-    const dir = new THREE.Vector3().copy(aimDir);
+    // Direction blends camera aim with WASD input for responsive course correction (zero GC!)
+    _burstDir.copy(aimDir);
     if (wishDir.lengthSq() > 0.1) {
-      dir.x = THREE.MathUtils.lerp(dir.x, wishDir.x, 0.45);
-      dir.z = THREE.MathUtils.lerp(dir.z, wishDir.z, 0.45);
+      _burstDir.x = THREE.MathUtils.lerp(_burstDir.x, wishDir.x, 0.45);
+      _burstDir.z = THREE.MathUtils.lerp(_burstDir.z, wishDir.z, 0.45);
     }
-    dir.y = THREE.MathUtils.clamp(dir.y, -0.35, 0.45); // No infinite vertical rocket climbs!
-    dir.normalize();
+    _burstDir.y = THREE.MathUtils.clamp(_burstDir.y, -0.35, 0.45); // No infinite vertical rocket climbs!
+    _burstDir.normalize();
 
     const mult = swinging ? ODM_CONFIG.burstSwingBonus : 1.0;
-    velocity.x += dir.x * ODM_CONFIG.burstImpulseForward * mult;
-    velocity.z += dir.z * ODM_CONFIG.burstImpulseForward * mult;
+    velocity.x += _burstDir.x * ODM_CONFIG.burstImpulseForward * mult;
+    velocity.z += _burstDir.z * ODM_CONFIG.burstImpulseForward * mult;
 
     // Modest upward impulse helps arrest a steep fall or clear a cornice — never sustains flight
     const lift = Math.max(0, ODM_CONFIG.burstImpulseUp * mult);
     if (velocity.y < 8.5) {
       velocity.y = Math.min(velocity.y + lift, 11.5);
     }
-  } else {
+  } else if (infiniteGas) {
+    // Optional Arcade Gas Regen modifier (canon Iceburst gas NEVER self-regenerates!)
     const regen = grounded
       ? ODM_CONFIG.gasRegenGround
       : swinging

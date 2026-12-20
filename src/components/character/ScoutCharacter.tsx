@@ -77,7 +77,13 @@ export function ScoutCharacter() {
       targetYaw,
       Math.min(1, dt * (swinging ? 11 : 13)),
     );
-    rootRef.current.rotation.y = playerRuntime.characterYaw;
+    // Levi-style 360° horizontal whirlwind spin during Titan-Orbit Spin Slash!
+    let spinOffset = 0;
+    if (playerRuntime.spinSlashTimer > 0) {
+      playerRuntime.spinSlashTimer = Math.max(0, playerRuntime.spinSlashTimer - dt);
+      spinOffset = (1 - playerRuntime.spinSlashTimer / 0.36) * Math.PI * 2;
+    }
+    rootRef.current.rotation.y = playerRuntime.characterYaw + spinOffset;
 
     let targetPitch = 0;
     let targetRoll = 0;
@@ -86,6 +92,9 @@ export function ScoutCharacter() {
     } else if (state === 'wall_running') {
       targetPitch = -0.26;
       targetRoll = wallSide * 0.32;
+    } else if (playerRuntime.spinSlashTimer > 0) {
+      targetPitch = -0.92;
+      targetRoll = 0.65;
     } else if (boosting) {
       targetPitch = -0.58;
     } else if (dualHook) {

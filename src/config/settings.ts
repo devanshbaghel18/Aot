@@ -11,6 +11,7 @@ export interface GameSettings {
 export interface ChallengeModifiers {
   hardcore: boolean;
   realismGas: boolean;
+  infiniteGas?: boolean;
   allAbnormals: boolean;
   nightFog: boolean;
 }
