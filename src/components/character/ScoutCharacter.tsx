@@ -1,10 +1,87 @@
-import { useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { playerRuntime } from '../../state/gameStore';
 import { PALETTE } from '../../config/gameConfig';
 import { ODMRig } from './ODMRig';
 import { ContactShadow } from './ContactShadow';
+
+/**
+ * Generates an original high-contrast procedural "Wings of Freedom" winged-shield emblem
+ * CanvasTexture rendered cleanly on the back of the Scout reconnaissance cloak.
+ */
+function createWingsEmblemTexture(): THREE.CanvasTexture {
+  const size = 256;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d')!;
+  ctx.clearRect(0, 0, size, size);
+
+  const cx = size / 2;
+
+  // Outer heraldic shield silhouette
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(cx, 24);
+  ctx.lineTo(cx + 68, 44);
+  ctx.quadraticCurveTo(cx + 66, 152, cx, 232);
+  ctx.quadraticCurveTo(cx - 66, 152, cx - 68, 44);
+  ctx.closePath();
+  ctx.fillStyle = '#1E2A21';
+  ctx.fill();
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = '#C9B37C';
+  ctx.stroke();
+
+  // Clip & split shield diagonally
+  ctx.clip();
+  ctx.fillStyle = '#2B3E31';
+  ctx.fillRect(0, 0, size, size);
+  ctx.restore();
+
+  // Draw overlapping crisp white (left/front) & steel-blue (right/rear) stylized feathered wings
+  const drawWing = (side: -1 | 1, color: string, outline: string, xShift: number, yShift: number) => {
+    ctx.save();
+    ctx.translate(cx + xShift, 118 + yShift);
+    ctx.scale(side, 1);
+
+    const feathers = [
+      { ox: -4, oy: -48, len: 86, w: 16, rot: -0.68 },
+      { ox: -2, oy: -28, len: 78, w: 15, rot: -0.44 },
+      { ox: 0, oy: -10, len: 68, w: 14, rot: -0.2 },
+      { ox: 2, oy: 8, len: 56, w: 13, rot: 0.04 },
+      { ox: 4, oy: 24, len: 44, w: 12, rot: 0.28 },
+    ];
+
+    for (const f of feathers) {
+      ctx.save();
+      ctx.translate(f.ox, f.oy);
+      ctx.rotate(f.rot);
+      ctx.beginPath();
+      ctx.moveTo(0, -f.w * 0.45);
+      ctx.quadraticCurveTo(f.len * 0.58, -f.w * 0.72, f.len, 0);
+      ctx.quadraticCurveTo(f.len * 0.56, f.w * 0.58, 0, f.w * 0.45);
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = outline;
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+  };
+
+  // Rear steel-blue right wing & front pure-white left wing crossing cleanly across the shield
+  drawWing(1, '#3B6E9C', '#142536', 4, -2);
+  drawWing(-1, '#F5F7FA', '#26333F', -4, 4);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
 
 function lerpAngle(current: number, target: number, t: number): number {
   let diff = target - current;
@@ -38,6 +115,9 @@ export function ScoutCharacter() {
   const prevVel = useRef(new THREE.Vector3());
   const capeVel = useRef(0);
   const capeAngle = useRef(0.16);
+  const emblemTex = useMemo(() => createWingsEmblemTexture(), []);
+
+  useEffect(() => () => emblemTex.dispose(), [emblemTex]);
 
   useFrame(({ clock }, delta) => {
     const dt = Math.min(delta, 0.05);
@@ -253,6 +333,18 @@ export function ScoutCharacter() {
           <mesh position={[0, -0.24, 0.025]} castShadow scale={[1, 1, 0.1]}>
             <boxGeometry args={[0.48, 0.48, 0.24]} />
             <meshStandardMaterial color={PALETTE.cloakGreen} roughness={0.92} />
+          </mesh>
+          {/* Procedural Wings of Freedom emblem on back of cloak (faces +Z toward 3rd-person camera) */}
+          <mesh position={[0, -0.24, 0.068]}>
+            <planeGeometry args={[0.31, 0.31]} />
+            <meshStandardMaterial
+              map={emblemTex}
+              transparent
+              alphaTest={0.08}
+              roughness={0.78}
+              polygonOffset
+              polygonOffsetFactor={-1}
+            />
           </mesh>
           <group ref={capeLowerRef} position={[0, -0.47, 0.035]}>
             <mesh position={[0, -0.22, 0.01]} castShadow>

@@ -6,6 +6,7 @@ import {
   applyPlayerDamage,
   playerRuntime,
   spawnDamagePopup,
+  triggerDebrisBurst,
   triggerSparkBurst,
   triggerSteamBurst,
   useGameStore,
@@ -222,6 +223,8 @@ export function TacticalProjectiles() {
         }
         if (p.pos.y <= 0.6) {
           triggerSteamBurst(p.pos, 2.6, 5);
+          triggerDebrisBurst(p.pos, 10, 12, 0.48, ['#6D645B', '#585049', '#8A8075']);
+          soundEngine.playCrateImpact(0.9, p.pos);
           continue;
         }
         alive.push(p);
@@ -250,9 +253,18 @@ export function TacticalProjectiles() {
       if (exploded) {
         soundEngine.playNapeKill();
         soundEngine.playGasBurst();
-        soundEngine.playTitanStep(1.0, 2.2);
+        soundEngine.playTitanStep(1.0, 2.2, p.pos);
         triggerSparkBurst(p.pos, new THREE.Vector3(0, 1, 0), p.kind === 'cannon' ? '#FFAE42' : '#FFAA48');
         triggerSteamBurst(p.pos, p.kind === 'cannon' ? 9.5 : 5.5, p.kind === 'cannon' ? 20 : 14);
+        triggerDebrisBurst(
+          p.pos,
+          p.kind === 'cannon' ? 18 : 12,
+          p.kind === 'cannon' ? 19 : 14,
+          p.kind === 'cannon' ? 0.68 : 0.45,
+          p.kind === 'cannon'
+            ? ['#6B665F', '#4E4B46', '#9C7F54', '#2A2D30']
+            : ['#FFE08A', '#8C6245', '#5C4430', '#A39788'],
+        );
         playerRuntime.cameraShake = Math.max(playerRuntime.cameraShake, p.kind === 'cannon' ? 1.45 : 1.1);
 
         const blastRadius = p.kind === 'cannon' ? 36 : 20 * loadoutSpec.spearDamageMult;

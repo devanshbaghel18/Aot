@@ -178,7 +178,7 @@ export function stepTitanAI(t: LiveTitan, ctx: TitanAIStepContext): void {
         t.steamIntensity = 0.22 + t.chargeGlow * 0.35;
         if (!t.roarPlayed) {
           t.roarPlayed = true;
-          soundEngine.playTitanRoar(1.0);
+          soundEngine.playTitanRoar(1.0, t.torsoWorld);
         }
         if (t.stateTimer >= 2.6) {
           t.state = 'steam_blast';
@@ -218,7 +218,7 @@ export function stepTitanAI(t: LiveTitan, ctx: TitanAIStepContext): void {
           t.state = 'attack';
           t.stateTimer = 0;
           t.hitAppliedThisSwing = false;
-          soundEngine.playTitanRoar(0.85);
+          soundEngine.playTitanRoar(0.85, t.torsoWorld);
         }
         break;
       }
@@ -257,7 +257,7 @@ export function stepTitanAI(t: LiveTitan, ctx: TitanAIStepContext): void {
             t.stepTimer -= dt;
             if (t.stepTimer <= 0 && horizDist < 190) {
               t.stepTimer = 1.8;
-              soundEngine.playTitanStep(Math.max(0.25, 1 - horizDist / 220), 2.2);
+              soundEngine.playTitanStep(Math.max(0.25, 1 - horizDist / 220), 2.2, t.position);
             }
           } else {
             t.velocity.x *= 0.85;
@@ -332,7 +332,7 @@ export function stepTitanAI(t: LiveTitan, ctx: TitanAIStepContext): void {
       t.yaw = lerpYaw(t.yaw, targetAngle, spec.turnSpeed * 1.35 * dt);
       if (!t.roarPlayed) {
         t.roarPlayed = true;
-        if (horizDist < 150) soundEngine.playTitanRoar(1 - horizDist / 165);
+        if (horizDist < 180) soundEngine.playTitanRoar(0.95, t.torsoWorld);
       }
       if (t.stateTimer >= (t.kind === 'abnormal' || t.kind === 'crawler' ? 0.2 : 0.42)) {
         t.state = 'chase';
@@ -391,7 +391,7 @@ export function stepTitanAI(t: LiveTitan, ctx: TitanAIStepContext): void {
       t.velocity.z *= 0.85;
       if (!t.hitAppliedThisSwing && t.stateTimer >= 0.72) {
         t.hitAppliedThisSwing = true;
-        soundEngine.playTitanRoar(0.85);
+        soundEngine.playTitanRoar(0.85, t.torsoWorld);
         if (ctx.onBoulderThrow) {
           ctx.onBoulderThrow(
             { x: t.position.x, y: t.position.y + t.height * 0.78, z: t.position.z },
@@ -420,7 +420,7 @@ export function stepTitanAI(t: LiveTitan, ctx: TitanAIStepContext): void {
         t.state = 'bull_rush';
         t.stateTimer = 0;
         t.hitAppliedThisSwing = false;
-        soundEngine.playTitanRoar(0.95);
+        soundEngine.playTitanRoar(0.95, t.torsoWorld);
         break;
       }
 
@@ -470,9 +470,9 @@ export function stepTitanAI(t: LiveTitan, ctx: TitanAIStepContext): void {
       t.stridePhase += dt * (t.kind === 'crawler' ? 7.5 : 3.2 + speed * 0.2);
 
       t.stepTimer -= dt;
-      if (t.stepTimer <= 0 && t.position.y === 0 && horizDist < 100) {
+      if (t.stepTimer <= 0 && t.position.y === 0 && horizDist < 140) {
         t.stepTimer = Math.max(0.3, 0.88 - speed * 0.025);
-        soundEngine.playTitanStep(Math.max(0, 1 - horizDist / 100), t.height / 15);
+        soundEngine.playTitanStep(Math.max(0.12, 1 - horizDist / 140), t.height / 15, t.position);
       }
 
       if (t.attackCooldown <= 0 && horizDist <= attackReach && playerPos.y <= verticalReach) {

@@ -359,6 +359,7 @@ export function PlayerController() {
 
     playerRuntime.position.copy(_pos);
     playerRuntime.chestPosition.set(_pos.x, _pos.y + PHYSICS_CONFIG.playerChestOffsetY, _pos.z);
+    soundEngine.setListener(_pos.x, _pos.y, _pos.z, playerRuntime.yaw);
 
     const playerCollider = rb.collider(0);
 
@@ -546,7 +547,7 @@ export function PlayerController() {
           const prevSeg = Math.ceil(prevDur / 33.4);
           const nextSeg = Math.ceil(playerRuntime.bladeDurability / 33.4);
           if (nextSeg < prevSeg && !playerRuntime.shifterActive) {
-            soundEngine.playHookRelease();
+            soundEngine.playBladeSnap();
             triggerSparkBurst(playerRuntime.chestPosition, new THREE.Vector3(0, 1, 0), '#FFE8A0');
             spawnDamagePopup(
               playerRuntime.chestPosition.clone().add(new THREE.Vector3(0, 1.4, 0)),
@@ -1083,12 +1084,15 @@ export function PlayerController() {
     playerRuntime.gasExhausted = gasRes.state.gas < ODM_CONFIG.burstGasCost;
     playerRuntime.boosting = gasRes.puffActive;
 
-    if (burstRequested && !gasRes.fired && playerRuntime.gasExhausted && !prevExhausted) {
-      spawnDamagePopup(
-        playerRuntime.chestPosition.clone().add(new THREE.Vector3(0, 1.4, 0)),
-        'LOW GAS! [DEPOT]',
-        '#E09F3E',
-      );
+    if (burstRequested && !gasRes.fired && playerRuntime.gasExhausted) {
+      soundEngine.playLowGasSputter();
+      if (!prevExhausted) {
+        spawnDamagePopup(
+          playerRuntime.chestPosition.clone().add(new THREE.Vector3(0, 1.4, 0)),
+          'LOW GAS! [DEPOT]',
+          '#E09F3E',
+        );
+      }
     }
 
     if (gasRes.fired) {

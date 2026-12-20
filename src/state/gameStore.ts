@@ -240,6 +240,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     playerRuntime.shifterBoltTimer = 0;
     playerRuntime.damagePopups.length = 0;
     playerRuntime.projectileQueue.length = 0;
+    playerRuntime.debrisQueue.length = 0;
     set({
       phase: 'playing',
       mode,
@@ -499,6 +500,14 @@ export interface SteamEvent {
   count: number;
 }
 
+export interface DebrisEvent {
+  position: THREE.Vector3;
+  count: number;
+  speed?: number;
+  scale?: number;
+  colors?: string[];
+}
+
 export interface PlayerRuntimeState {
   position: THREE.Vector3;
   velocity: THREE.Vector3;
@@ -571,6 +580,7 @@ export interface PlayerRuntimeState {
 
   sparkQueue: SparkEvent[];
   steamQueue: SteamEvent[];
+  debrisQueue: DebrisEvent[];
   damagePopups: DamagePopup[];
   projectileQueue: TacticalProjectileEvent[];
 }
@@ -651,6 +661,7 @@ export const playerRuntime: PlayerRuntimeState = {
 
   sparkQueue: [],
   steamQueue: [],
+  debrisQueue: [],
   damagePopups: [],
   projectileQueue: [],
 };
@@ -690,6 +701,23 @@ export function triggerSteamBurst(position: THREE.Vector3, scale = 1.8, count = 
     position: position.clone(),
     scale,
     count,
+  });
+}
+
+export function triggerDebrisBurst(
+  position: THREE.Vector3,
+  count = 14,
+  speed = 13,
+  scale = 0.52,
+  colors?: string[],
+) {
+  if (playerRuntime.debrisQueue.length > 14) return;
+  playerRuntime.debrisQueue.push({
+    position: position.clone(),
+    count,
+    speed,
+    scale,
+    colors,
   });
 }
 

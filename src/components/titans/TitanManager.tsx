@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import {
   applyPlayerDamage,
   playerRuntime,
+  triggerDebrisBurst,
   triggerSteamBurst,
   useGameStore,
 } from '../../state/gameStore';
@@ -325,7 +326,7 @@ export function TitanManager() {
             playerRuntime.grabProgress = 0;
             releaseHook(playerRuntime.hooks.left);
             releaseHook(playerRuntime.hooks.right);
-            soundEngine.playTitanRoar(0.9);
+            soundEngine.playTitanRoar(0.9, attacker.torsoWorld);
             useGameStore.getState().setGrabState(true, 0);
             return;
           }
@@ -394,6 +395,14 @@ export function TitanManager() {
 
       if (prevState === 'dying' && t.state === 'dead') {
         triggerSteamBurst(t.torsoWorld, t.height * 0.48, t.kind === 'colossal' ? 30 : 16);
+        triggerDebrisBurst(
+          t.position.clone().setY(1.2),
+          t.kind === 'colossal' ? 22 : 10,
+          t.kind === 'colossal' ? 18 : 11,
+          t.kind === 'colossal' ? 0.85 : 0.42,
+          ['#7C776E', '#5E5850', '#968B7F'],
+        );
+        soundEngine.playTimberCollapse(t.position);
         needsCleanup = true;
       }
 

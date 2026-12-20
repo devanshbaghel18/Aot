@@ -198,6 +198,36 @@ export function WalledCity() {
   const mountainRef = useRef<THREE.InstancedMesh>(null);
   const wallBodyRef = useRef<THREE.InstancedMesh>(null);
   const wallCapRef = useRef<THREE.InstancedMesh>(null);
+  const wingWallRef = useRef<THREE.InstancedMesh>(null);
+  const wingCapRef = useRef<THREE.InstancedMesh>(null);
+
+  // Sweeping East–West Main Wall horizon wings anchored tangent to the circular flanks (|x|=246, z=110)
+  // extending visibly out to ±1000m across both horizons (authentic Shiganshina / Wall Maria silhouette!)
+  const mainWallWings = useMemo(() => {
+    const wings: Array<{ x: number; z: number; width: number; height: number; depth: number; rotY: number }> = [];
+    const segLen = 96;
+    const steps = 8; // 8 * 96m = 768m each side (reaches ±1014m horizon!)
+    const startX = 244;
+    const startZ = 112;
+    for (const side of [-1, 1]) {
+      for (let s = 0; s < steps; s++) {
+        const dist = startX + (s + 0.5) * segLen;
+        // Subtle sweeping curve framing the Titan plain & distant mountain skyline
+        const z = startZ + Math.pow(s / steps, 1.55) * 68;
+        const nextZ = startZ + Math.pow((s + 1) / steps, 1.55) * 68;
+        const rotY = side * Math.atan2(-(nextZ - z), segLen);
+        wings.push({
+          x: side * dist,
+          z,
+          width: segLen + 8,
+          height: WORLD_CONFIG.wallHeight,
+          depth: WORLD_CONFIG.wallThickness + 2,
+          rotY,
+        });
+      }
+    }
+    return wings;
+  }, []);
 
   useEffect(() => {
     // 1. Building bodies
@@ -373,6 +403,25 @@ export function WalledCity() {
       wallBodyRef.current.computeBoundingSphere();
       wallCapRef.current.computeBoundingSphere();
     }
+    // 10. Sweeping East–West Main Wall Horizon Wings (2 draw calls total!)
+    if (wingWallRef.current && wingCapRef.current) {
+      mainWallWings.forEach((w, i) => {
+        _dummy.position.set(w.x, w.height * 0.5, w.z);
+        _dummy.rotation.set(0, w.rotY, 0);
+        _dummy.scale.set(w.width, w.height, w.depth);
+        _dummy.updateMatrix();
+        wingWallRef.current!.setMatrixAt(i, _dummy.matrix);
+
+        _dummy.position.set(w.x, w.height + 0.35, w.z);
+        _dummy.scale.set(w.width + 0.6, 1.0, w.depth + 1.6);
+        _dummy.updateMatrix();
+        wingCapRef.current!.setMatrixAt(i, _dummy.matrix);
+      });
+      wingWallRef.current.instanceMatrix.needsUpdate = true;
+      wingCapRef.current.instanceMatrix.needsUpdate = true;
+      wingWallRef.current.computeBoundingSphere();
+      wingCapRef.current.computeBoundingSphere();
+    }
     // Recompute bounds across all instanced meshes so Three.js never culls the city on the origin unit sphere
     const allRefs = [
       ...plasterRefs.current,
@@ -394,7 +443,7 @@ export function WalledCity() {
     for (const m of allRefs) {
       m?.computeBoundingSphere();
     }
-  }, [buckets, mountainSpecs]);
+  }, [buckets, mountainSpecs, mainWallWings]);
 
   return (
     <group name="walled-city">
@@ -665,8 +714,46 @@ export function WalledCity() {
             <mesh position={[0, seg.height + 4.4, 0]} material={materials.roofSlate}>
               <boxGeometry args={[seg.width * 0.72, 6.8, seg.depth + 1.8]} />
             </mesh>
+            {/* Iron-Barred Canal Sluice Grate (North Inner Gate intact) / Raised Shattered Portcullis (South Breach) */}
+            {seg.hasSluice && !seg.breached && (
+              <group position={[0, 0, -0.5]}>
+                {/* Heavy wrought-iron horizontal sluice beams */}
+                {[2.2, 5.4, 8.6, 11.4].map((gy) => (
+                  <mesh key={`sb-${gy}`} position={[0, gy, 0]}>
+                    <boxGeometry args={[28.4, 0.55, 0.65]} />
+                    <meshStandardMaterial color="#23272B" metalness={0.82} roughness={0.44} />
+                  </mesh>
+                ))}
+                {/* Heavy vertical canal sluice grate bars */}
+                {[-12, -9.6, -7.2, -4.8, -2.4, 0, 2.4, 4.8, 7.2, 9.6, 12].map((gx) => (
+                  <mesh key={`sg-${gx}`} position={[gx, 5.9, 0]}>
+                    <cylinderGeometry args={[0.24, 0.24, 12.2, 6]} />
+                    <meshStandardMaterial color="#2A2F35" metalness={0.85} roughness={0.4} />
+                  </mesh>
+                ))}
+              </group>
+            )}
             {seg.breached && (
               <group>
+                {/* Raised shattered iron portcullis hovering above the South Gate breach */}
+                <group position={[0, 14.2, 0.6]}>
+                  {[1.2, 4.2, 7.2].map((gy) => (
+                    <mesh key={`pb-${gy}`} position={[0, gy, 0]}>
+                      <boxGeometry args={[28.2, 0.5, 0.6]} />
+                      <meshStandardMaterial color="#23272B" metalness={0.82} roughness={0.46} />
+                    </mesh>
+                  ))}
+                  {[-12, -9.6, -7.2, -4.8, -2.4, 0, 2.4, 4.8, 7.2, 9.6, 12].map((gx, gi) => {
+                    const h = 8.4 + ((gi * 3) % 4) * 0.45;
+                    const skew = (gi % 2 === 0 ? 1 : -1) * (Math.abs(gx) < 5 ? 0.08 : 0.015);
+                    return (
+                      <mesh key={`pg-${gx}`} position={[gx, 4.8 - (gi % 3) * 0.25, 0]} rotation={[0, 0, skew]}>
+                        <cylinderGeometry args={[0.22, 0.14, h, 6]} />
+                        <meshStandardMaterial color="#2B3036" metalness={0.84} roughness={0.42} />
+                      </mesh>
+                    );
+                  })}
+                </group>
                 {[
                   [-11.5, 1.1, 7.5, 3.6],
                   [11.8, 0.9, 6.5, 3.2],
@@ -719,6 +806,41 @@ export function WalledCity() {
       <instancedMesh
         ref={wallCapRef}
         args={[undefined, undefined, buckets.solidWalls.length]}
+        material={materials.stoneTrim}
+        frustumCulled={false}
+      >
+        <boxGeometry args={[1, 1, 1]} />
+      </instancedMesh>
+
+      {/* Sweeping East–West Main Wall Horizon Wings (2 draw calls + compound solid colliders!) */}
+      <RigidBody type="fixed" colliders={false} userData={{ kind: 'wall', grappleable: true }}>
+        {mainWallWings.map((w, wi) => (
+          <group key={`wing-${wi}`}>
+            <CuboidCollider
+              args={[w.width * 0.5, w.height * 0.5, w.depth * 0.5]}
+              position={[w.x, w.height * 0.5, w.z]}
+              rotation={[0, w.rotY, 0]}
+            />
+            <CuboidCollider
+              args={[(w.width + 0.6) * 0.5, 0.5, (w.depth + 1.6) * 0.5]}
+              position={[w.x, w.height + 0.35, w.z]}
+              rotation={[0, w.rotY, 0]}
+            />
+          </group>
+        ))}
+      </RigidBody>
+      <instancedMesh
+        ref={wingWallRef}
+        args={[undefined, undefined, mainWallWings.length]}
+        material={materials.stoneWall}
+        receiveShadow
+        frustumCulled={false}
+      >
+        <boxGeometry args={[1, 1, 1]} />
+      </instancedMesh>
+      <instancedMesh
+        ref={wingCapRef}
+        args={[undefined, undefined, mainWallWings.length]}
         material={materials.stoneTrim}
         frustumCulled={false}
       >

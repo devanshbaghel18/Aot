@@ -573,6 +573,8 @@ export function generateCityLayout(): CityLayout {
     if (tz > 265 && tz < 445 && Math.abs(tx) < 160) continue;
     // Avoid overlapping inside the Giant Tree Forest clearing
     if (tz >= 435 && tz <= 835 && Math.abs(tx) < 230) continue;
+    // Avoid clipping through sweeping East–West Main Wall horizon wings
+    if (Math.abs(tx) > 235 && tz > 90 && tz < 200) continue;
     trees.push({
       x: tx,
       y: 0,

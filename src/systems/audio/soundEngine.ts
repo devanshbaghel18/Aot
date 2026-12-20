@@ -26,6 +26,52 @@ class SoundEngine {
   private footstepTimer = 0;
   private bellTimer = 18;
   private lastCrateSoundAt = 0;
+  private lastSputterAt = 0;
+  private listenerX = 0;
+  private listenerY = 0;
+  private listenerZ = 0;
+  private listenerYaw = Math.PI;
+
+  public setListener(x: number, y: number, z: number, yaw: number) {
+    this.listenerX = x;
+    this.listenerY = y;
+    this.listenerZ = z;
+    this.listenerYaw = yaw;
+  }
+
+  /**
+   * Creates a lightweight StereoPannerNode + distance GainNode route to masterGain
+   * so distant Titans, explosions, and collapses localize naturally left/right.
+   */
+  private createSpatialOutput(
+    worldPos?: { x: number; y: number; z: number },
+    maxDist = 180,
+  ): AudioNode | null {
+    if (!this.ctx || !this.masterGain) return null;
+    if (!worldPos) return this.masterGain;
+
+    const dx = worldPos.x - this.listenerX;
+    const dy = worldPos.y - this.listenerY;
+    const dz = worldPos.z - this.listenerZ;
+    const dist = Math.hypot(dx, dy, dz);
+    if (dist > maxDist) return null;
+
+    const atten = Math.max(0.08, Math.pow(1 - dist / maxDist, 1.35));
+    // Project relative vector onto listener right axis: right = (cos(yaw), 0, -sin(yaw))
+    const rightDot = dx * Math.cos(this.listenerYaw) - dz * Math.sin(this.listenerYaw);
+    const panVal = Math.max(-0.92, Math.min(0.92, rightDot / Math.max(dist, 8)));
+
+    const gain = this.ctx.createGain();
+    gain.gain.value = atten;
+    if (typeof this.ctx.createStereoPanner === 'function') {
+      const panner = this.ctx.createStereoPanner();
+      panner.pan.value = panVal;
+      gain.connect(panner).connect(this.masterGain);
+    } else {
+      gain.connect(this.masterGain);
+    }
+    return gain;
+  }
 
   constructor() {
     try {
@@ -390,11 +436,14 @@ class SoundEngine {
     });
   }
 
-  public playCrateImpact(intensity = 0.5) {
+  public playCrateImpact(intensity = 0.5, worldPos?: { x: number; y: number; z: number }) {
     if (!this.ctx || !this.masterGain || this.muted) return;
     const now = performance.now();
     if (now - this.lastCrateSoundAt < 90) return;
     this.lastCrateSoundAt = now;
+
+    const out = this.createSpatialOutput(worldPos, 150);
+    if (!out) return;
 
     const t = this.ctx.currentTime;
     const vol = Math.min(1, Math.max(0.12, intensity));
@@ -406,13 +455,19 @@ class SoundEngine {
     const gain = this.ctx.createGain();
     gain.gain.setValueAtTime(0.15 * vol, t);
     gain.gain.exponentialRampToValueAtTime(0.001, t + 0.095);
-    osc.connect(gain).connect(this.masterGain);
+    osc.connect(gain).connect(out);
     osc.start(t);
     osc.stop(t + 0.1);
   }
 
-  public playTitanStep(intensity = 0.5, scale = 1.0) {
+  public playTitanStep(
+    intensity = 0.5,
+    scale = 1.0,
+    worldPos?: { x: number; y: number; z: number },
+  ) {
     if (!this.ctx || !this.masterGain || this.muted) return;
+    const out = this.createSpatialOutput(worldPos, scale > 1.8 ? 280 : 170);
+    if (!out) return;
     const t = this.ctx.currentTime;
     const vol = Math.min(1, Math.max(0.05, intensity));
     const osc = this.ctx.createOscillator();
@@ -423,13 +478,18 @@ class SoundEngine {
     const gain = this.ctx.createGain();
     gain.gain.setValueAtTime(0.32 * vol, t);
     gain.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
-    osc.connect(gain).connect(this.masterGain);
+    osc.connect(gain).connect(out);
     osc.start(t);
     osc.stop(t + 0.3);
   }
 
-  public playTitanRoar(intensity = 0.7) {
+  public playTitanRoar(
+    intensity = 0.7,
+    worldPos?: { x: number; y: number; z: number },
+  ) {
     if (!this.ctx || !this.masterGain || !this.noiseBuffer || this.muted) return;
+    const out = this.createSpatialOutput(worldPos, 320);
+    if (!out) return;
     const t = this.ctx.currentTime;
     const vol = Math.min(1, Math.max(0.15, intensity));
     const osc = this.ctx.createOscillator();
@@ -443,9 +503,106 @@ class SoundEngine {
     gain.gain.setValueAtTime(0.001, t);
     gain.gain.linearRampToValueAtTime(0.24 * vol, t + 0.08);
     gain.gain.exponentialRampToValueAtTime(0.001, t + 0.72);
-    osc.connect(filter).connect(gain).connect(this.masterGain);
+    osc.connect(filter).connect(gain).connect(out);
     osc.start(t);
     osc.stop(t + 0.75);
+  }
+
+  public playBladeSnap() {
+    if (!this.ctx || !this.masterGain || !this.noiseBuffer || this.muted) return;
+    const t = this.ctx.currentTime;
+    // Sharp metallic box-cutter fracture + ringing steel shard eject
+    const ping = this.ctx.createOscillator();
+    ping.type = 'square';
+    ping.frequency.setValueAtTime(2150, t);
+    ping.frequency.exponentialRampToValueAtTime(640, t + 0.14);
+    const pGain = this.ctx.createGain();
+    pGain.gain.setValueAtTime(0.18, t);
+    pGain.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+    ping.connect(pGain).connect(this.masterGain);
+    ping.start(t);
+    ping.stop(t + 0.17);
+
+    const clang = this.ctx.createOscillator();
+    clang.type = 'triangle';
+    clang.frequency.setValueAtTime(1320, t + 0.05);
+    clang.frequency.exponentialRampToValueAtTime(420, t + 0.22);
+    const cGain = this.ctx.createGain();
+    cGain.gain.setValueAtTime(0.11, t + 0.05);
+    cGain.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+    clang.connect(cGain).connect(this.masterGain);
+    clang.start(t + 0.05);
+    clang.stop(t + 0.25);
+
+    const snap = this.ctx.createBufferSource();
+    snap.buffer = this.noiseBuffer;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'highpass';
+    filter.frequency.value = 2600;
+    const sGain = this.ctx.createGain();
+    sGain.gain.setValueAtTime(0.24, t);
+    sGain.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+    snap.connect(filter).connect(sGain).connect(this.masterGain);
+    snap.start(t);
+    snap.stop(t + 0.08);
+  }
+
+  public playLowGasSputter() {
+    if (!this.ctx || !this.masterGain || !this.noiseBuffer || this.muted) return;
+    const now = performance.now();
+    if (now - this.lastSputterAt < 260) return;
+    this.lastSputterAt = now;
+
+    const t = this.ctx.currentTime;
+    // Two weak choked valve coughs
+    [0, 0.09].forEach((offset, idx) => {
+      const src = this.ctx!.createBufferSource();
+      src.buffer = this.noiseBuffer!;
+      const filter = this.ctx!.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(920 - idx * 240, t + offset);
+      filter.Q.value = 2.2;
+      const gain = this.ctx!.createGain();
+      gain.gain.setValueAtTime(0.14 - idx * 0.04, t + offset);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + offset + 0.065);
+      src.connect(filter).connect(gain).connect(this.masterGain!);
+      src.start(t + offset);
+      src.stop(t + offset + 0.07);
+    });
+  }
+
+  public playTimberCollapse(worldPos?: { x: number; y: number; z: number }) {
+    if (!this.ctx || !this.masterGain || !this.noiseBuffer || this.muted) return;
+    const out = this.createSpatialOutput(worldPos, 210);
+    if (!out) return;
+    const t = this.ctx.currentTime;
+
+    // Cracking wood splinter burst
+    const crack = this.ctx.createBufferSource();
+    crack.buffer = this.noiseBuffer;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(760, t);
+    filter.frequency.exponentialRampToValueAtTime(210, t + 0.36);
+    filter.Q.value = 0.9;
+    const cGain = this.ctx.createGain();
+    cGain.gain.setValueAtTime(0.32, t);
+    cGain.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
+    crack.connect(filter).connect(cGain).connect(out);
+    crack.start(t);
+    crack.stop(t + 0.4);
+
+    // Secondary rumble impact
+    const thud = this.ctx.createOscillator();
+    thud.type = 'triangle';
+    thud.frequency.setValueAtTime(105, t + 0.03);
+    thud.frequency.exponentialRampToValueAtTime(32, t + 0.34);
+    const tGain = this.ctx.createGain();
+    tGain.gain.setValueAtTime(0.28, t + 0.03);
+    tGain.gain.exponentialRampToValueAtTime(0.001, t + 0.36);
+    thud.connect(tGain).connect(out);
+    thud.start(t + 0.03);
+    thud.stop(t + 0.38);
   }
 
   public playBladeSlash() {

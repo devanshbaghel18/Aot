@@ -16,6 +16,7 @@ import { PlayerController } from '../components/controller/PlayerController';
 import { ThirdPersonCamera } from '../components/camera/ThirdPersonCamera';
 import { GrappleCables } from '../components/odm/GrappleCables';
 import { VfxParticles } from '../components/odm/VfxParticles';
+import { DebrisPool } from '../components/odm/DebrisPool';
 import { TacticalProjectiles } from '../components/odm/TacticalProjectiles';
 import { SquadManager } from '../components/squad/SquadManager';
 import { RemotePlayers } from '../components/squad/RemotePlayers';
@@ -44,6 +45,7 @@ function SceneContent() {
       <Physics gravity={[0, PHYSICS_CONFIG.gravity, 0]} timeStep="vary">
         <WalledCity />
         <StableBarn />
+        <WorldInteractiveProps />
         <PlayerController />
         <ThirdPersonCamera />
         <TelemetryCollector />
@@ -53,13 +55,13 @@ function SceneContent() {
       <TitanManager />
       <GrappleCables />
       <VfxParticles />
+      <DebrisPool />
       <TacticalProjectiles />
       <SquadManager />
       <RemotePlayers />
       <ScoutHorse />
       <AttackTitanRig />
       <AerialRingCourse />
-      <WorldInteractiveProps />
       {qCfg.postProcessing && (
         <Suspense fallback={null}>
           <GpuPostProcessing />
