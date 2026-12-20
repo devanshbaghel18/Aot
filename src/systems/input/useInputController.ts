@@ -2,6 +2,8 @@ import { useEffect } from 'react';
 import { inputState, resetInputState, useGameStore } from '../../state/gameStore';
 import { safeRequestPointerLock } from './pointerLock';
 import { soundEngine } from '../audio/soundEngine';
+import { useNetStore } from '../multiplayer/netClient';
+import { useVoiceStore } from '../multiplayer/voiceChat';
 
 /**
  * Centralized input manager for keyboard, mouse buttons, pointer lock, and scroll zoom.
@@ -116,6 +118,16 @@ export function useInputController(canvasElement: HTMLElement | null) {
         case 'KeyE':
           inputState.refillHeld = true;
           break;
+        case 'KeyM':
+          if (!e.repeat && useNetStore.getState().roomCode) {
+            void useVoiceStore.getState().toggleMic();
+          }
+          break;
+        case 'KeyZ':
+          if (!e.repeat && useNetStore.getState().roomCode) {
+            void useVoiceStore.getState().setPtt(true);
+          }
+          break;
         case 'KeyR':
           if (!e.repeat) {
             store.requestReset();
@@ -155,6 +167,11 @@ export function useInputController(canvasElement: HTMLElement | null) {
           break;
         case 'KeyE':
           inputState.refillHeld = false;
+          break;
+        case 'KeyZ':
+          if (useNetStore.getState().roomCode) {
+            void useVoiceStore.getState().setPtt(false);
+          }
           break;
       }
     };

@@ -10,6 +10,7 @@ import {
 } from '../../state/gameStore';
 import { soundEngine } from '../../systems/audio/soundEngine';
 import { liveTitans } from '../../systems/titans/titanTypes';
+import { useNetStore } from '../../systems/multiplayer/netClient';
 
 interface AllyState {
   pos: THREE.Vector3;
@@ -28,6 +29,9 @@ interface AllyState {
  */
 export function SquadManager() {
   const phase = useGameStore((s) => s.phase);
+  const netMembers = useNetStore((s) => s.members.length);
+  const inMatch = useNetStore((s) => s.inMatch);
+  const hideAiWingmen = inMatch && netMembers >= 2;
   const allyRefs = useRef<Array<THREE.Group | null>>([]);
   const alliesRef = useRef<AllyState[]>([
     { pos: new THREE.Vector3(-30, 26, 40), angle: 0, radius: 52, heightBase: 26, speed: 0.72, strikeTimer: 0, targetPos: new THREE.Vector3() },
@@ -36,7 +40,7 @@ export function SquadManager() {
 
   useFrame(({ clock }, delta) => {
     const store = useGameStore.getState();
-    if (phase !== 'playing' || store.paused || store.photoMode) return;
+    if (phase !== 'playing' || store.paused || store.photoMode || hideAiWingmen) return;
     const dt = Math.min(delta, 0.05);
     const t = clock.getElapsedTime();
 
@@ -125,7 +129,7 @@ export function SquadManager() {
     });
   });
 
-  if (phase !== 'playing') return null;
+  if (phase !== 'playing' || hideAiWingmen) return null;
 
   return (
     <group name="scout-squadmates">

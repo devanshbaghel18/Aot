@@ -11,26 +11,29 @@ import { soundEngine } from '../../systems/audio/soundEngine';
 import { releaseHook } from '../../systems/grappling/grapplePhysics';
 import { stepTitanAI, updateTitanHitboxes } from '../../systems/titans/titanAI';
 import { liveTitans, TITAN_SPECS, type LiveTitan, type TitanClass } from '../../systems/titans/titanTypes';
+import { netClient, netRuntime, useNetStore } from '../../systems/multiplayer/netClient';
+import type { TitanSnapshotItem } from '../../systems/multiplayer/netTypes';
 import { TitanEntity } from './TitanEntity';
 
 const HAIR_COLORS = ['#2A211C', '#3B2C22', '#1F1B18', '#54402E', '#473628'];
 
 let nextTitanId = 1;
 
-function createTitan(kind: TitanClass, x: number, z: number): LiveTitan {
+function createTitan(kind: TitanClass, x: number, z: number, hpMult = 1, forcedId?: number): LiveTitan {
   const spec = TITAN_SPECS[kind];
   const fixedSize = kind === 'colossal' || kind === 'armored' || kind === 'beast';
   const height = fixedSize
     ? spec.heightMin
     : spec.heightMin + Math.random() * (spec.heightMax - spec.heightMin);
   const idx = Math.floor(Math.random() * spec.skinPalette.length);
+  const scaledMaxHp = Math.round(spec.maxHp * hpMult);
   const titan: LiveTitan = {
-    id: nextTitanId++,
+    id: forcedId ?? nextTitanId++,
     kind,
     height,
     radius: kind === 'colossal' ? 14 : kind === 'beast' ? 3.8 : kind === 'armored' ? 3.2 : Math.max(1.4, height * 0.145),
-    hp: spec.maxHp,
-    maxHp: spec.maxHp,
+    hp: scaledMaxHp,
+    maxHp: scaledMaxHp,
     skin: spec.skinPalette[idx],
     muscle: spec.musclePalette[idx],
     hair: HAIR_COLORS[Math.floor(Math.random() * HAIR_COLORS.length)],
@@ -71,14 +74,16 @@ function createTitan(kind: TitanClass, x: number, z: number): LiveTitan {
   return titan;
 }
 
-function buildWave(waveNum: number, mode: string, allAbnormals = false, maxCap = 14): LiveTitan[] {
+function buildWave(waveNum: number, mode: string, allAbnormals = false, maxCap = 14, squadSize = 1): LiveTitan[] {
   const list: LiveTitan[] = [];
+  // Gentle co-op HP scaling so 5 Scouts still need coordination!
+  const hpMult = 1 + Math.max(0, squadSize - 1) * 0.3;
 
   if (mode === 'colossal') {
-    list.push(createTitan('colossal', 0, 295));
-    list.push(createTitan('armored', -52, 235));
-    list.push(createTitan('abnormal', 48, 225));
-    list.push(createTitan('crawler', -18, 160));
+    list.push(createTitan('colossal', 0, 295, hpMult));
+    list.push(createTitan('armored', -52, 235, hpMult));
+    list.push(createTitan('abnormal', 48, 225, hpMult));
+    list.push(createTitan('crawler', -18, 160, hpMult));
     return list;
   }
 
@@ -105,14 +110,14 @@ function buildWave(waveNum: number, mode: string, allAbnormals = false, maxCap =
       x = (Math.random() - 0.5) * 200;
       z = 455 + Math.random() * 140;
     }
-    list.push(createTitan(kind, x, z));
+    list.push(createTitan(kind, x, z, hpMult));
   }
 
   if (mode === 'hunt') {
-    if (waveNum === 2) list.push(createTitan('armored', 0, 265));
+    if (waveNum === 2) list.push(createTitan('armored', 0, 265, hpMult));
     if (waveNum >= 3) {
-      list.push(createTitan('colossal', 0, 315));
-      list.push(createTitan('beast', -24, 415));
+      list.push(createTitan('colossal', 0, 315, hpMult));
+      list.push(createTitan('beast', -24, 415, hpMult));
     }
   }
 
@@ -133,13 +138,16 @@ export function TitanManager() {
   const waveRef = useRef(1);
   const waveClearDelay = useRef(0);
   const lastAliveReport = useRef(-1);
+  const netSendAccum = useRef(0);
 
   const spawnWave = useCallback(
     (waveNum: number) => {
       const st = useGameStore.getState();
+      const netSt = useNetStore.getState();
       const allAbnormals = st.modifiers.allAbnormals;
       const cap = st.quality === 'low' ? 8 : 14;
-      const fresh = buildWave(waveNum, mode, allAbnormals, cap);
+      const squadSize = netClient.isCoopActive() ? Math.max(1, netSt.members.length) : 1;
+      const fresh = buildWave(waveNum, mode, allAbnormals, cap, squadSize);
       liveTitans.length = 0;
       liveTitans.push(...fresh);
       setRenderList([...fresh]);
@@ -157,12 +165,131 @@ export function TitanManager() {
       setBossHud(false);
       return;
     }
+    // Guests receive authoritative Titans directly from Host snapshots!
+    const netSt = useNetStore.getState();
+    if (netSt.connected && netSt.roomCode && netSt.inMatch && !netSt.isHost) {
+      return;
+    }
     spawnWave(1);
   }, [phase, mode, resetCounter, spawnWave, setBossHud]);
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05);
     if (phase !== 'playing' || paused || photoMode || playerRuntime.hitstopTimer > 0) return;
+
+    // ── Process incoming Co-Op Combat Events (hits, projectiles, teammate rescues & revives!) ──
+    while (netRuntime.combatQueue.length > 0) {
+      const { ev } = netRuntime.combatQueue.shift()!;
+      if (ev.kind === 'spear_fire') {
+        playerRuntime.projectileQueue.push({
+          kind: 'spear',
+          origin: new THREE.Vector3(...ev.origin),
+          direction: new THREE.Vector3(...ev.dir),
+        });
+      } else if (ev.kind === 'cannon_fire') {
+        playerRuntime.projectileQueue.push({
+          kind: 'cannon',
+          origin: new THREE.Vector3(...ev.origin),
+          direction: new THREE.Vector3(...ev.dir),
+          speed: 122,
+        });
+      } else if (ev.kind === 'flare_fire') {
+        playerRuntime.projectileQueue.push({
+          kind: 'flare',
+          origin: new THREE.Vector3(...ev.origin),
+          direction: new THREE.Vector3(...ev.dir),
+          flareColor: ev.color,
+        });
+      } else if (ev.kind === 'slash_hit') {
+        const ti = liveTitans.find((x) => x.id === ev.titanId);
+        if (ti && ti.state !== 'dead' && ti.state !== 'dying') {
+          if (ev.zone === 'nape') {
+            ti.hp = Math.max(0, ti.hp - ev.dmg);
+            ti.regenCooldown = 3.8;
+            if (ti.hp <= 0) {
+              ti.state = 'dying';
+              ti.stateTimer = 0;
+              ti.deathProgress = 0;
+              triggerSteamBurst(ti.napeWorld, ti.height * 0.35, 12);
+            }
+          } else if (ev.zone === 'eyes') {
+            ti.blindTimer = 2.8;
+            ti.state = 'blinded';
+            ti.stateTimer = 0;
+          } else if (ev.zone === 'ankles') {
+            ti.crippleTimer = 3.6;
+            ti.state = 'crippled';
+            ti.stateTimer = 0;
+          }
+        }
+      } else if (ev.kind === 'rescue' && ev.targetId === useNetStore.getState().selfId) {
+        playerRuntime.grabbedByTitanId = null;
+        playerRuntime.invulnTimer = 1.6;
+        useGameStore.getState().setGrabState(false, 0);
+      } else if (ev.kind === 'revive' && ev.targetId === useNetStore.getState().selfId) {
+        const gs = useGameStore.getState();
+        if (gs.isDead) {
+          playerRuntime.health = Math.round(playerRuntime.maxHealth * 0.65);
+          gs.setHealth(playerRuntime.health);
+          gs.setDead(false);
+        }
+      }
+    }
+
+    // ── Guest Mode: interpolate authoritative Titan snapshots from Host ──
+    const netSt = useNetStore.getState();
+    const isGuest = netClient.isCoopActive() && !netSt.isHost;
+    if (isGuest) {
+      const snap = netRuntime.latestTitans;
+      if (snap) {
+        const ids = new Set(snap.list.map((s) => s.id));
+        let changed = false;
+        for (const s of snap.list) {
+          let t = liveTitans.find((x) => x.id === s.id);
+          if (!t) {
+            t = createTitan(s.k, s.x, s.z, 1, s.id);
+            t.height = s.h;
+            t.maxHp = s.mhp;
+            liveTitans.push(t);
+            changed = true;
+          }
+          const lerpT = Math.min(1, dt * 10);
+          t.position.x = THREE.MathUtils.lerp(t.position.x, s.x, lerpT);
+          t.position.y = THREE.MathUtils.lerp(t.position.y, s.y, lerpT);
+          t.position.z = THREE.MathUtils.lerp(t.position.z, s.z, lerpT);
+          let yd = s.yaw - t.yaw;
+          while (yd < -Math.PI) yd += Math.PI * 2;
+          while (yd > Math.PI) yd -= Math.PI * 2;
+          t.yaw += yd * lerpT;
+          t.state = s.st;
+          t.hp = s.hp;
+          t.maxHp = s.mhp;
+          t.armorBroken = s.ab;
+          t.blindTimer = s.bl ? 1 : 0;
+          t.crippleTimer = s.cr ? 1 : 0;
+          t.chargeGlow = s.cg ?? 0;
+          t.steamIntensity = s.si ?? 0;
+          if (t.state === 'chase' || t.state === 'wander' || t.state === 'bull_rush') {
+            t.stridePhase += dt * (t.kind === 'crawler' ? 7.2 : t.state === 'bull_rush' ? 7.6 : 4.2);
+          }
+          updateTitanHitboxes(t);
+        }
+        for (let i = liveTitans.length - 1; i >= 0; i--) {
+          if (!ids.has(liveTitans[i].id)) {
+            liveTitans.splice(i, 1);
+            changed = true;
+          }
+        }
+        if (changed) setRenderList([...liveTitans]);
+        waveRef.current = snap.wave;
+        const alive = liveTitans.filter((t) => t.state !== 'dead' && t.state !== 'dying').length;
+        if (alive !== lastAliveReport.current) {
+          lastAliveReport.current = alive;
+          setWaveStats(snap.wave, alive);
+        }
+      }
+      return;
+    }
 
     let aliveCount = 0;
     let needsCleanup = false;
@@ -321,6 +448,32 @@ export function TitanManager() {
       }
     } else {
       waveClearDelay.current = 0;
+    }
+
+    // Host broadcasts authoritative Titan snapshots at ~12 Hz in Co-Op!
+    if (netClient.isCoopActive() && useNetStore.getState().isHost) {
+      netSendAccum.current += dt;
+      if (netSendAccum.current >= 0.083) {
+        netSendAccum.current = 0;
+        const list: TitanSnapshotItem[] = liveTitans.map((t) => ({
+          id: t.id,
+          k: t.kind,
+          h: Number(t.height.toFixed(1)),
+          x: Number(t.position.x.toFixed(1)),
+          y: Number(t.position.y.toFixed(1)),
+          z: Number(t.position.z.toFixed(1)),
+          yaw: Number(t.yaw.toFixed(2)),
+          st: t.state,
+          hp: Math.round(t.hp),
+          mhp: Math.round(t.maxHp),
+          ab: t.armorBroken || undefined,
+          bl: t.blindTimer > 0 ? 1 : undefined,
+          cr: t.crippleTimer > 0 ? 1 : undefined,
+          cg: t.chargeGlow > 0.02 ? Number(t.chargeGlow.toFixed(2)) : undefined,
+          si: t.steamIntensity > 0.05 ? Number(t.steamIntensity.toFixed(2)) : undefined,
+        }));
+        netClient.sendTitans(waveRef.current, list);
+      }
     }
   });
 

@@ -20,6 +20,7 @@ import { soundEngine } from '../../systems/audio/soundEngine';
 import { attachHook, releaseHook, solveGrapplePhysics } from '../../systems/grappling/grapplePhysics';
 import { liveTitans, TITAN_SPECS } from '../../systems/titans/titanTypes';
 import { getMountedHorse, liveHorses } from '../../systems/horses/horseTypes';
+import { netClient, netRuntime } from '../../systems/multiplayer/netClient';
 import {
   applyAirMovement,
   applyGroundMovement,
@@ -593,6 +594,15 @@ export function PlayerController() {
               );
               t.hp = Math.max(0, t.hp - dmg);
               t.regenCooldown = 3.8;
+              if (netClient.isCoopActive()) {
+                netClient.sendCombat({ kind: 'slash_hit', titanId: t.id, zone: 'nape', dmg, crit: appliedCrit });
+                // Co-op Rescue: slashing a Titan holding a teammate frees them!
+                for (const [peerId, rec] of netRuntime.remotePlayers) {
+                  if (rec.state.gr === t.id) {
+                    netClient.sendCombat({ kind: 'rescue', targetId: peerId, titanId: t.id });
+                  }
+                }
+              }
               if (!isRearClean) {
                 playerRuntime.bladeDurability = Math.max(0, playerRuntime.bladeDurability - 10);
               }
@@ -652,6 +662,9 @@ export function PlayerController() {
               t.state = 'blinded';
               t.stateTimer = 0;
               hitAny = true;
+              if (netClient.isCoopActive()) {
+                netClient.sendCombat({ kind: 'slash_hit', titanId: t.id, zone: 'eyes', dmg: 0 });
+              }
               spawnDamagePopup(t.eyesWorld, 'BLINDED', '#8CE2F2');
               triggerSparkBurst(t.eyesWorld, new THREE.Vector3(0, 1, 0), '#8CE2F2');
               triggerSteamBurst(t.eyesWorld, t.height * 0.22, 8);
@@ -661,6 +674,9 @@ export function PlayerController() {
               t.state = 'crippled';
               t.stateTimer = 0;
               hitAny = true;
+              if (netClient.isCoopActive()) {
+                netClient.sendCombat({ kind: 'slash_hit', titanId: t.id, zone: 'ankles', dmg: 0 });
+              }
               spawnDamagePopup(t.anklesWorld, 'CRIPPLED', '#FFD08A');
               triggerSparkBurst(t.anklesWorld, new THREE.Vector3(0, 1, 0), '#FFD08A');
               triggerSteamBurst(t.anklesWorld, t.height * 0.18, 7);
@@ -699,12 +715,21 @@ export function PlayerController() {
     if (inputState.flareJustPressed) {
       inputState.flareJustPressed = false;
       const color = store.cycleFlareColor();
+      const fOrigin = playerRuntime.chestPosition.clone().addScaledVector(_camForward, 1.5);
       playerRuntime.projectileQueue.push({
         kind: 'flare',
-        origin: playerRuntime.chestPosition.clone().addScaledVector(_camForward, 1.5),
+        origin: fOrigin,
         direction: _camForward.clone(),
         flareColor: color,
       });
+      if (netClient.isCoopActive()) {
+        netClient.sendCombat({
+          kind: 'flare_fire',
+          origin: [fOrigin.x, fOrigin.y, fOrigin.z],
+          dir: [_camForward.x, _camForward.y, _camForward.z],
+          color,
+        });
+      }
       soundEngine.playHookLaunch();
     }
 
@@ -714,11 +739,19 @@ export function PlayerController() {
       if (playerRuntime.thunderSpears > 0) {
         playerRuntime.thunderSpears -= 1;
         store.setThunderSpears(playerRuntime.thunderSpears);
+        const sOrigin = playerRuntime.chestPosition.clone().addScaledVector(_camForward, 1.8);
         playerRuntime.projectileQueue.push({
           kind: 'spear',
-          origin: playerRuntime.chestPosition.clone().addScaledVector(_camForward, 1.8),
+          origin: sOrigin,
           direction: _camForward.clone(),
         });
+        if (netClient.isCoopActive()) {
+          netClient.sendCombat({
+            kind: 'spear_fire',
+            origin: [sOrigin.x, sOrigin.y, sOrigin.z],
+            dir: [_camForward.x, _camForward.y, _camForward.z],
+          });
+        }
         soundEngine.playGasBurst();
         playerRuntime.cameraShake = Math.max(playerRuntime.cameraShake, 0.35);
       }
@@ -770,12 +803,20 @@ export function PlayerController() {
           if (inputState.refillHeld && playerRuntime.cannonCooldown <= 0) {
             playerRuntime.cannonCooldown = 1.15;
             const muzzle = new THREE.Vector3(cn.x, cn.y + 1.85, cn.z).addScaledVector(_camForward, 3.2);
+            const cDir = _camForward.clone().normalize();
             playerRuntime.projectileQueue.push({
               kind: 'cannon',
               origin: muzzle,
-              direction: _camForward.clone().normalize(),
+              direction: cDir,
               speed: 122,
             });
+            if (netClient.isCoopActive()) {
+              netClient.sendCombat({
+                kind: 'cannon_fire',
+                origin: [muzzle.x, muzzle.y, muzzle.z],
+                dir: [cDir.x, cDir.y, cDir.z],
+              });
+            }
             soundEngine.playGasBurst();
             soundEngine.playTitanStep(1.0, 2.2);
             triggerSteamBurst(muzzle, 3.6, 12);
@@ -787,6 +828,21 @@ export function PlayerController() {
       }
     }
     store.setNearCannonIdx(nearCannon);
+
+    // Also allow pressing [E] right beside a downed Co-Op teammate to revive them!
+    if (netClient.isCoopActive() && inputState.refillHeld && playerRuntime.slashCooldown <= 0) {
+      for (const [peerId, rec] of netRuntime.remotePlayers) {
+        if (!rec.state.dn) continue;
+        const d = Math.hypot(_pos.x - rec.targetPos[0], _pos.z - rec.targetPos[2]);
+        if (d < 7.0) {
+          netClient.sendCombat({ kind: 'revive', targetId: peerId });
+          playerRuntime.slashCooldown = 1.0;
+          spawnDamagePopup(playerRuntime.chestPosition.clone().add(new THREE.Vector3(0, 1.5, 0)), 'REVIVED ALLY!', '#4DFF9B');
+          soundEngine.playRefillChime();
+          break;
+        }
+      }
+    }
 
     // Also allow pressing [E] right beside a parked horse to mount it (when not at depot/cannon)
     if (nearHorse && !nearDepot && nearCannon < 0 && !playerRuntime.onHorse && inputState.refillHeld && !playerRuntime.shifterActive) {

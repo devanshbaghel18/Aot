@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { RotateCcw, Home, Play, Camera } from 'lucide-react';
 import { QUALITY_PRESETS, type QualityPreset } from '../../config/qualityConfig';
 import { useGameStore, type LightingMood } from '../../state/gameStore';
+import { useNetStore } from '../../systems/multiplayer/netClient';
+import { useVoiceStore } from '../../systems/multiplayer/voiceChat';
 
 type PauseTab = 'play' | 'settings' | 'controls';
 
@@ -14,7 +16,7 @@ const CONTROLS = [
   ['F / Q', 'Blade slash / reload blades'],
   ['V / G / B', 'Thunder Spear / Flare / Squad'],
   ['H / E', 'Mount horse (Barn) / Refill & Cannon'],
-  ['T', 'Attack Titan shift (100% Rage)'],
+  ['T / M / Z', 'Attack Titan / Mic toggle / PTT'],
   ['P / R / F3', 'Photo Mode / Respawn / Telemetry'],
 ];
 
@@ -42,6 +44,13 @@ export function PauseMenu() {
   const settings = useGameStore((s) => s.settings);
   const setSettings = useGameStore((s) => s.setSettings);
   const togglePhotoMode = useGameStore((s) => s.togglePhotoMode);
+  const roomCode = useNetStore((s) => s.roomCode);
+  const members = useNetStore((s) => s.members);
+  const selfId = useNetStore((s) => s.selfId);
+  const proximityMode = useVoiceStore((s) => s.proximityMode);
+  const toggleProximity = useVoiceStore((s) => s.toggleProximity);
+  const mutedPeers = useVoiceStore((s) => s.mutedPeers);
+  const togglePeerMute = useVoiceStore((s) => s.togglePeerMute);
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#0B0F12]/85 backdrop-blur-md p-4 sm:p-6">
@@ -229,6 +238,34 @@ export function PauseMenu() {
                   ))}
                 </div>
               </div>
+              {roomCode && (
+                <div className="pt-2 border-t border-[#E8DFCA]/10 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[#E8DFCA]/70">Voice Mode</span>
+                    <button
+                      type="button"
+                      onClick={toggleProximity}
+                      className="px-3 py-1 rounded-full bg-[#1D2428] text-[#9BE8F5] cursor-pointer"
+                    >
+                      {proximityMode ? 'Proximity' : 'Squad Radio'}
+                    </button>
+                  </div>
+                  {members.filter((m) => m.id !== selfId).map((m) => (
+                    <div key={m.id} className="flex items-center justify-between text-[10px]">
+                      <span className="truncate text-[#FBF4E4]">{m.name}</span>
+                      <button
+                        type="button"
+                        onClick={() => togglePeerMute(m.id)}
+                        className={`px-2.5 py-0.5 rounded-full cursor-pointer ${
+                          mutedPeers[m.id] ? 'bg-[#3A1412] text-[#FFB2A8]' : 'bg-[#173D28] text-[#9BE8C5]'
+                        }`}
+                      >
+                        {mutedPeers[m.id] ? 'Muted' : 'Unmuted'}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         )}

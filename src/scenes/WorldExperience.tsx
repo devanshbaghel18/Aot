@@ -5,6 +5,7 @@ import { HUD } from '../components/interface/HUD';
 import { PauseMenu } from '../components/interface/PauseMenu';
 import { DebugTelemetry } from '../components/interface/DebugTelemetry';
 import { MobileControls } from '../components/interface/MobileControls';
+import { SquadLobbyModal } from '../components/interface/SquadLobbyModal';
 import { useGameStore } from '../state/gameStore';
 
 class SceneErrorBoundary extends Component<
@@ -66,6 +67,7 @@ export default function WorldExperience() {
       </SceneErrorBoundary>
 
       {phase === 'title' && <StartScreen />}
+      <SquadLobbyModal />
       {phase === 'playing' && !photoMode && <HUD />}
       {phase === 'playing' && !photoMode && <DebugTelemetry />}
       {phase === 'playing' && !photoMode && <MobileControls />}

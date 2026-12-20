@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
-import { SlidersHorizontal, X } from 'lucide-react';
+import { SlidersHorizontal, Users, X } from 'lucide-react';
 import { LOADOUTS, LOADOUT_LIST } from '../../config/loadouts';
 import { detectGpuInfo, QUALITY_PRESETS, type QualityPreset } from '../../config/qualityConfig';
 import { useGameStore } from '../../state/gameStore';
+import { useNetStore } from '../../systems/multiplayer/netClient';
 
 export function StartScreen() {
   const enterWorld = useGameStore((s) => s.enterWorld);
@@ -14,6 +15,9 @@ export function StartScreen() {
   const quality = useGameStore((s) => s.quality);
   const setQuality = useGameStore((s) => s.setQuality);
   const bestRecord = useGameStore((s) => s.bestRecord);
+  const setLobbyOpen = useNetStore((s) => s.setLobbyOpen);
+  const roomCode = useNetStore((s) => s.roomCode);
+  const memberCount = useNetStore((s) => s.members.length);
   const [optionsOpen, setOptionsOpen] = useState(false);
   const gpuInfo = detectGpuInfo();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -124,14 +128,25 @@ export function StartScreen() {
           </button>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setOptionsOpen(true)}
-          className="stagger-in pointer-events-auto mt-4 inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full border border-[#FFF4DC]/30 bg-[#12100E]/80 text-[#FBF4E4] hover:border-[#FFE08A]/80 hover:text-[#FFE08A] font-mono text-[10px] tracking-[0.18em] uppercase transition-colors cursor-pointer shadow-lg"
-        >
-          <SlidersHorizontal className="w-3 h-3" />
-          Loadout &amp; Settings
-        </button>
+        <div className="stagger-in pointer-events-auto mt-4 flex flex-wrap items-center justify-center gap-2">
+          <button
+            type="button"
+            onClick={() => setOptionsOpen(true)}
+            className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full border border-[#FFF4DC]/30 bg-[#12100E]/80 text-[#FBF4E4] hover:border-[#FFE08A]/80 hover:text-[#FFE08A] font-mono text-[10px] tracking-[0.18em] uppercase transition-colors cursor-pointer shadow-lg"
+          >
+            <SlidersHorizontal className="w-3 h-3" />
+            Loadout &amp; Settings
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setLobbyOpen(true)}
+            className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full border border-[#6CC9D8]/50 bg-[#10242A]/90 text-[#9BE8F5] hover:border-[#8CE2F2] hover:text-white font-mono text-[10px] tracking-[0.16em] uppercase transition-colors cursor-pointer shadow-lg"
+          >
+            <Users className="w-3 h-3" />
+            {roomCode ? `Room ${roomCode} (${memberCount}/5)` : 'Squad Co-Op (5P)'}
+          </button>
+        </div>
       </div>
 
       {/* Slim Core Controls Line */}

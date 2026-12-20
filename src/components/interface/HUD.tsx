@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { Volume2, VolumeX, Pause, RotateCcw, Heart, Sword, Flame } from 'lucide-react';
+import { Volume2, VolumeX, Pause, RotateCcw, Heart, Sword, Flame, Mic, MicOff } from 'lucide-react';
 import { COMBAT_CONFIG, ODM_CONFIG } from '../../config/gameConfig';
 import { CITY_LAYOUT } from '../../data/cityLayout';
 import { playerRuntime, useGameStore } from '../../state/gameStore';
 import { soundEngine } from '../../systems/audio/soundEngine';
 import { liveTitans } from '../../systems/titans/titanTypes';
 import { useDeviceCapabilities } from '../../systems/input/useDeviceCapabilities';
+import { netRuntime, useNetStore } from '../../systems/multiplayer/netClient';
+import { useVoiceStore } from '../../systems/multiplayer/voiceChat';
 
 /**
  * High-speed AoT combat HUD updated via DOM refs & mini-radar canvas inside rAF
@@ -47,6 +49,12 @@ export function HUD() {
   const setPaused = useGameStore((s) => s.setPaused);
   const requestReset = useGameStore((s) => s.requestReset);
   const { showTouchControls } = useDeviceCapabilities();
+  const roomCode = useNetStore((s) => s.roomCode);
+  const members = useNetStore((s) => s.members);
+  const selfId = useNetStore((s) => s.selfId);
+  const micEnabled = useVoiceStore((s) => s.micEnabled);
+  const speaking = useVoiceStore((s) => s.speaking);
+  const toggleMic = useVoiceStore((s) => s.toggleMic);
   const [muted, setMuted] = useState(soundEngine.isMuted());
 
   const reticleRef = useRef<HTMLDivElement>(null);
@@ -227,6 +235,30 @@ export function HUD() {
             plotPoint(t.position.x, t.position.z, col, dotR);
           }
 
+          // Remote Co-Op Scout dots (green; pulsing ring when speaking!)
+          for (const [peerId, rec] of netRuntime.remotePlayers) {
+            plotPoint(rec.targetPos[0], rec.targetPos[2], rec.state.dn ? '#FFB2A8' : '#4DFF9B', 3.4);
+            if (netRuntime.speakingPeers.has(peerId)) {
+              const dx = rec.targetPos[0] - position.x;
+              const dz = rec.targetPos[2] - position.z;
+              const rx = dx * cosY - dz * sinY;
+              const ry = dx * sinY + dz * cosY;
+              let px = rx * scale;
+              let py = ry * scale;
+              const d = Math.hypot(px, py);
+              const maxR = half - 6;
+              if (d > maxR) {
+                px = (px / d) * maxR;
+                py = (py / d) * maxR;
+              }
+              ctx.strokeStyle = '#4DFF9B';
+              ctx.lineWidth = 1.5;
+              ctx.beginPath();
+              ctx.arc(half + px, half + py, 6.2, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+          }
+
           ctx.fillStyle = '#FBF4E4';
           ctx.beginPath();
           ctx.moveTo(half, half - 5);
@@ -353,6 +385,23 @@ export function HUD() {
             </div>
           )}
 
+          {roomCode && (
+            <button
+              type="button"
+              title="Toggle Squad Mic (M)"
+              onClick={() => void toggleMic()}
+              className={`p-2 rounded-full border shadow-lg transition-colors cursor-pointer ${
+                micEnabled
+                  ? speaking
+                    ? 'border-[#4DFF9B] bg-[#143624] text-[#4DFF9B]'
+                    : 'border-[#6CC9D8] bg-[#102830] text-[#8CE2F2]'
+                  : 'border-[#E8DFCA]/30 bg-[#18120C]/85 text-[#E8DFCA]/65 hover:border-[#6CC9D8]'
+              }`}
+            >
+              {micEnabled ? <Mic className="w-3.5 h-3.5" /> : <MicOff className="w-3.5 h-3.5" />}
+            </button>
+          )}
+
           <button
             type="button"
             title="Respawn at HQ (R)"
@@ -389,6 +438,29 @@ export function HUD() {
           </button>
         </div>
       </header>
+
+      {/* Squad HP Pips (only in Co-Op with >= 2 players) */}
+      {roomCode && members.length >= 2 && (
+        <div
+          className="fixed top-20 left-3 sm:left-6 flex flex-col gap-1 pointer-events-none font-mono text-[9px]"
+          style={{ left: 'max(12px, env(safe-area-inset-left))' }}
+        >
+          {members.filter((m) => m.id !== selfId).map((m) => (
+            <div key={m.id} className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#0E1316]/80 border border-[#E8DFCA]/15 w-32">
+              <span className="truncate flex-1 text-[#FBF4E4]">{m.name}</span>
+              <div className="w-10 h-1.5 bg-[#20292F] rounded-full overflow-hidden shrink-0">
+                <div
+                  className="h-full"
+                  style={{
+                    width: `${Math.max(0, Math.min(100, (m.hp / Math.max(1, m.maxHp)) * 100))}%`,
+                    backgroundColor: m.downed ? '#FF5A4E' : '#4DFF9B',
+                  }}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Colossal Titan Boss Bar */}
       {bossActive && (

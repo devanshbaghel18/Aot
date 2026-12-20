@@ -18,6 +18,7 @@ import { GrappleCables } from '../components/odm/GrappleCables';
 import { VfxParticles } from '../components/odm/VfxParticles';
 import { TacticalProjectiles } from '../components/odm/TacticalProjectiles';
 import { SquadManager } from '../components/squad/SquadManager';
+import { RemotePlayers } from '../components/squad/RemotePlayers';
 import { ScoutHorse } from '../components/world/ScoutHorse';
 import { StableBarn } from '../components/world/StableBarn';
 import { AerialRingCourse } from '../components/world/AerialRingCourse';
@@ -54,6 +55,7 @@ function SceneContent() {
       <VfxParticles />
       <TacticalProjectiles />
       <SquadManager />
+      <RemotePlayers />
       <ScoutHorse />
       <AttackTitanRig />
       <AerialRingCourse />
@@ -122,7 +124,7 @@ export function GameScene() {
       <Canvas
         shadows={qCfg.shadows ? 'percentage' : false}
         dpr={qCfg.dpr}
-        camera={{ fov: 50, near: 0.25, far: isLowStart ? 1350 : 2400, position: [-20, 92, -195] }}
+        camera={{ fov: 50, near: 0.25, far: isLowStart ? 1900 : 2400, position: [-20, 92, -195] }}
         gl={{
           antialias: !isLowStart,
           powerPreference: isLowStart ? 'default' : 'high-performance',
