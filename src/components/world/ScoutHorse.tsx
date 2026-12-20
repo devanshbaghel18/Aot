@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { playerRuntime, triggerSteamBurst, useGameStore } from '../../state/gameStore';
 import { liveHorses, type PersistentHorse } from '../../systems/horses/horseTypes';
+import { netClient, netRuntime, useNetStore } from '../../systems/multiplayer/netClient';
 
 function SculptedHorseMesh({ horse }: { horse: PersistentHorse }) {
   const rootRef = useRef<THREE.Group>(null);
@@ -192,8 +193,48 @@ function SculptedHorseMesh({ horse }: { horse: PersistentHorse }) {
 
 /**
  * Renders all 3 persistent Survey Corps horses parked at the Stable Barn or left anywhere in the city!
+ * Syncs positions, riders, and HP across Co-Op teammates (~5 Hz).
  */
 export function ScoutHorse() {
+  const sendAccum = useRef(0);
+
+  useFrame((_, delta) => {
+    if (!netClient.isCoopActive()) return;
+    const dt = Math.min(delta, 0.1);
+
+    // Apply incoming horse updates from teammates/host (never overwrite our own mounted horse!)
+    while (netRuntime.horseQueue.length > 0) {
+      const snap = netRuntime.horseQueue.shift()!;
+      const h = liveHorses.find((x) => x.id === snap.id);
+      if (!h || h.mounted) continue;
+      h.position.set(snap.x, snap.y, snap.z);
+      h.yaw = snap.yaw;
+      h.hp = snap.hp;
+      h.alive = snap.al;
+    }
+
+    sendAccum.current += dt;
+    if (sendAccum.current < 0.2) return; // ~5 Hz lightweight horse sync
+    sendAccum.current = 0;
+
+    const isHost = useNetStore.getState().isHost;
+    const list = liveHorses
+      .filter((h) => isHost || h.mounted)
+      .map((h) => ({
+        id: h.id,
+        x: Number(h.position.x.toFixed(1)),
+        y: Number(h.position.y.toFixed(1)),
+        z: Number(h.position.z.toFixed(1)),
+        yaw: Number(h.yaw.toFixed(2)),
+        hp: Math.round(h.hp),
+        al: h.alive,
+        mt: h.mounted,
+      }));
+    if (list.length > 0) {
+      netClient.sendHorses(list);
+    }
+  });
+
   return (
     <group name="persistent-horses">
       {liveHorses.map((horse) => (

@@ -1,7 +1,8 @@
 import { WebSocketServer } from 'ws';
 import http from 'node:http';
 
-const PORT = Number(process.env.MP_PORT || 8787);
+const PORT = Number(process.env.PORT || process.env.MP_PORT || 8787);
+const HOST = process.env.PORT ? '0.0.0.0' : '127.0.0.1';
 const MAX_PLAYERS = 5;
 const MAX_MSG_BYTES = 16 * 1024;
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -303,6 +304,6 @@ const interval = setInterval(() => {
 
 wss.on('close', () => clearInterval(interval));
 
-server.listen(PORT, '127.0.0.1', () => {
-  console.log(`[AOT Relay] Listening on ws://127.0.0.1:${PORT} (max ${MAX_PLAYERS} players/room)`);
+server.listen(PORT, HOST, () => {
+  console.log(`[AOT Relay] Listening on ws://${HOST}:${PORT} (max ${MAX_PLAYERS} players/room)`);
 });

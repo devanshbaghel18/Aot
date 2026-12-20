@@ -638,6 +638,9 @@ export function PlayerController() {
                 t.stateTimer = 0;
                 t.deathProgress = 0;
                 store.addKill(TITAN_SPECS[t.kind].scoreValue + Math.round(speedKmh * 8), appliedCrit);
+                if (netClient.isCoopActive()) {
+                  netClient.updateMeta({ kills: useGameStore.getState().kills });
+                }
                 soundEngine.playNapeKill();
                 playerRuntime.cameraShake = Math.max(playerRuntime.cameraShake, 0.9);
                 playerRuntime.killFlash = 1.0;

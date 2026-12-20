@@ -7,6 +7,8 @@ import { DebugTelemetry } from '../components/interface/DebugTelemetry';
 import { MobileControls } from '../components/interface/MobileControls';
 import { SquadLobbyModal } from '../components/interface/SquadLobbyModal';
 import { useGameStore } from '../state/gameStore';
+import { useNetStore } from '../systems/multiplayer/netClient';
+import { Crown } from 'lucide-react';
 
 class SceneErrorBoundary extends Component<
   { children: ReactNode },
@@ -59,6 +61,9 @@ export default function WorldExperience() {
   const bestRecord = useGameStore((s) => s.bestRecord);
   const requestReset = useGameStore((s) => s.requestReset);
   const returnToTitle = useGameStore((s) => s.returnToTitle);
+  const roomCode = useNetStore((s) => s.roomCode);
+  const members = useNetStore((s) => s.members);
+  const hostId = useNetStore((s) => s.hostId);
 
   return (
     <main className="relative w-screen h-screen overflow-hidden bg-[#141210]">
@@ -96,9 +101,27 @@ export default function WorldExperience() {
               <div><div className="text-[9px] text-[#DFB86B]">KILLS</div><b className="text-lg">{kills}</b></div>
               <div><div className="text-[9px] text-[#DFB86B]">SCORE</div><b className="text-lg">{score.toLocaleString()}</b></div>
             </div>
-            <p className="font-mono text-[10px] text-[#E8DFCA]/60 uppercase mb-6">
+            <p className="font-mono text-[10px] text-[#E8DFCA]/60 uppercase mb-4">
               Personal Best: {bestRecord.bestRank} · {bestRecord.highScore.toLocaleString()}
             </p>
+            {roomCode && members.length >= 2 && (
+              <div className="mb-5 text-left font-mono text-[10px] bg-[#0E1316] border border-[#E8DFCA]/15 rounded-lg p-2.5 space-y-1">
+                <div className="text-[8px] tracking-[0.2em] text-[#DFB86B] uppercase pb-1 border-b border-[#E8DFCA]/10">
+                  Squad Scoreboard ({roomCode})
+                </div>
+                {members.map((m) => (
+                  <div key={m.id} className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-1.5 truncate text-[#FBF4E4]">
+                      {m.id === hostId && <Crown className="w-3 h-3 text-[#FFE08A] shrink-0" />}
+                      <span className="truncate">{m.name}</span>
+                    </span>
+                    <span className="text-[#E8DFCA]/70 shrink-0">
+                      {m.kills}K · <b className={m.downed ? 'text-[#FF5A4E]' : 'text-[#4DFF9B]'}>{m.downed ? 'DOWN' : `${m.hp} HP`}</b>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
             <div className="flex flex-wrap gap-3 justify-center font-mono text-xs tracking-[0.2em] uppercase">
               <button
                 type="button"

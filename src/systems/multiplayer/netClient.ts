@@ -36,12 +36,14 @@ export interface NetStoreState {
   callsign: string;
   members: RoomMember[];
   error: string | null;
+  notice: string | null;
   pingMs: number;
   lobbyOpen: boolean;
 
   setCallsign: (name: string) => void;
   setLobbyOpen: (open: boolean) => void;
   setError: (msg: string | null) => void;
+  setNotice: (msg: string | null) => void;
   syncFromServer: (patch: Partial<NetStoreState>) => void;
   resetRoom: () => void;
 }
@@ -59,6 +61,7 @@ export const useNetStore = create<NetStoreState>((set) => ({
   callsign: loadCallsign(),
   members: [],
   error: null,
+  notice: null,
   pingMs: 0,
   lobbyOpen: false,
 
@@ -73,6 +76,7 @@ export const useNetStore = create<NetStoreState>((set) => ({
   },
   setLobbyOpen: (lobbyOpen) => set({ lobbyOpen, error: null }),
   setError: (error) => set({ error }),
+  setNotice: (notice) => set({ notice }),
   syncFromServer: (patch) => set((s) => ({ ...s, ...patch })),
   resetRoom: () =>
     set({
@@ -83,6 +87,7 @@ export const useNetStore = create<NetStoreState>((set) => ({
       wave: 1,
       members: [],
       error: null,
+      notice: null,
     }),
 }));
 
@@ -111,6 +116,9 @@ type PeerChangeHandler = (members: RoomMember[], leftId?: string) => void;
 class NetClient {
   private ws: WebSocket | null = null;
   private pingTimer: number | null = null;
+  private reconnectTimer: number | null = null;
+  private manualLeave = false;
+  private noticeTimer: number | null = null;
   private connectPromise: Promise<boolean> | null = null;
   private voiceHandler: VoiceSignalHandler | null = null;
   private matchStartHandler: MatchStartHandler | null = null;
@@ -200,7 +208,23 @@ class NetClient {
           this.connectPromise = null;
           netRuntime.remotePlayers.clear();
           netRuntime.latestTitans = null;
+          const prevRoom = useNetStore.getState().roomCode;
           useNetStore.getState().syncFromServer({ connected: false, connecting: false });
+
+          // Auto-reconnect gracefully if disconnected mid-session
+          if (prevRoom && !this.manualLeave && !this.reconnectTimer) {
+            this.flashNotice('Connection lost — reconnecting...');
+            this.reconnectTimer = window.setTimeout(async () => {
+              this.reconnectTimer = null;
+              const ok = await this.connect();
+              if (ok) {
+                const st = useNetStore.getState();
+                this.send({ type: 'join_room', code: prevRoom, name: st.callsign, loadout: 'scout' });
+                this.flashNotice(`Rejoined room ${prevRoom}`);
+              }
+            }, 2500);
+          }
+          this.manualLeave = false;
         };
       } catch {
         useNetStore.getState().syncFromServer({
@@ -241,7 +265,12 @@ class NetClient {
         this.peerChangeHandler?.(store.members, msg.id);
         break;
       case 'roster': {
+        const wasHost = store.isHost;
+        const hadHost = Boolean(store.hostId);
         const isHost = msg.hostId === store.selfId;
+        if (hadHost && !wasHost && isHost && msg.inMatch) {
+          this.flashNotice('Previous host left — you are now Host!');
+        }
         store.syncFromServer({
           roomCode: msg.code,
           hostId: msg.hostId,
@@ -322,7 +351,20 @@ class NetClient {
     this.send({ type: 'join_room', code: code.toUpperCase().trim(), name, loadout });
   }
 
+  public flashNotice(msg: string, ms = 3200) {
+    useNetStore.getState().setNotice(msg);
+    if (this.noticeTimer) window.clearTimeout(this.noticeTimer);
+    this.noticeTimer = window.setTimeout(() => {
+      useNetStore.getState().setNotice(null);
+    }, ms);
+  }
+
   public leaveRoom() {
+    this.manualLeave = true;
+    if (this.reconnectTimer) {
+      window.clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
     this.send({ type: 'leave_room' });
     netRuntime.remotePlayers.clear();
     netRuntime.latestTitans = null;

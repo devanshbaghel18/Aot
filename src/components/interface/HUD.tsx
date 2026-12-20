@@ -52,6 +52,7 @@ export function HUD() {
   const roomCode = useNetStore((s) => s.roomCode);
   const members = useNetStore((s) => s.members);
   const selfId = useNetStore((s) => s.selfId);
+  const netNotice = useNetStore((s) => s.notice);
   const micEnabled = useVoiceStore((s) => s.micEnabled);
   const speaking = useVoiceStore((s) => s.speaking);
   const toggleMic = useVoiceStore((s) => s.toggleMic);
@@ -459,6 +460,13 @@ export function HUD() {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Subtle Co-Op Host Migration / Reconnect Toast */}
+      {netNotice && (
+        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-40 px-4 py-1.5 rounded-full bg-[#12272D]/95 border border-[#6CC9D8] text-[#CCF4FA] font-mono text-[10px] tracking-[0.14em] uppercase shadow-xl whitespace-nowrap">
+          {netNotice}
         </div>
       )}
 
