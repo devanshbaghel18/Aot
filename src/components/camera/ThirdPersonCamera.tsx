@@ -97,13 +97,13 @@ export function ThirdPersonCamera() {
     if (_right.lengthSq() > 0.0001) _right.normalize();
 
     // Slight dynamic camera lift when airborne / riding horse / transformed as Attack Titan
-    const formDistOffset = playerRuntime.shifterActive ? 14 : playerRuntime.onHorse ? 2.4 : 0;
+    const formDistOffset = playerRuntime.shifterActive ? 18.5 : playerRuntime.onHorse ? 2.4 : 0;
     const dynamicDist =
       playerRuntime.cameraDistance +
       formDistOffset +
       THREE.MathUtils.clamp((playerRuntime.speed - 14) * 0.09, 0, 2.8);
 
-    const formHeightOffset = playerRuntime.shifterActive ? 10.5 : playerRuntime.onHorse ? 1.4 : 0;
+    const formHeightOffset = playerRuntime.shifterActive ? 12.8 : playerRuntime.onHorse ? 1.4 : 0;
     _pivot
       .copy(playerRuntime.position)
       .addScaledVector(_up, CAMERA_CONFIG.heightOffset + formHeightOffset)
@@ -160,7 +160,8 @@ export function ThirdPersonCamera() {
       const targetFov =
         baseFov +
         speedFactor * (CAMERA_CONFIG.maxBoostFov + settings.fovOffset - baseFov) +
-        (playerRuntime.boosting ? 4.5 : 0);
+        (playerRuntime.boosting ? 4.5 : 0) +
+        (playerRuntime.shifterActive && playerRuntime.titanAction !== 'idle' ? 6.0 : 0);
       camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, Math.min(1, dt * 6.5));
       camera.updateProjectionMatrix();
     }

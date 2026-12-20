@@ -298,7 +298,21 @@ export function MobileControls() {
               {contextActionLabel}
             </button>
           )}
-          {(grabbedActive || buddyCooldown <= 0) && (
+          {shifterActive && (
+            <button
+              type="button"
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                soundEngine.unlock();
+                inputState.flareJustPressed = true;
+              }}
+              style={{ touchAction: 'none' }}
+              className="px-3 py-2 rounded-full border border-[#4DFF9B]/80 bg-[#0F2C1E]/90 text-[#9BE8C5] text-[9px] font-bold uppercase shadow-lg"
+            >
+              ROAR
+            </button>
+          )}
+          {(grabbedActive || buddyCooldown <= 0 || shifterActive) && (
             <button
               type="button"
               onPointerDown={(e) => {
@@ -313,10 +327,10 @@ export function MobileControls() {
                   : 'border-[#6CC9D8]/70 bg-[#10242A]/90 text-[#9BE8F5]'
               }`}
             >
-              {grabbedActive ? 'RESCUE!' : 'ALLY'}
+              {grabbedActive ? 'RESCUE!' : shifterActive ? 'CHARGE' : 'ALLY'}
             </button>
           )}
-          {thunderSpears > 0 && (
+          {(thunderSpears > 0 || shifterActive) && (
             <button
               type="button"
               onPointerDown={(e) => {
@@ -327,25 +341,27 @@ export function MobileControls() {
               style={{ touchAction: 'none' }}
               className="px-3 py-2 rounded-full border border-[#FF9F38]/80 bg-[#331B0B]/90 text-[#FFD099] text-[9px] font-bold uppercase shadow-lg"
             >
-              SPEAR {thunderSpears}
+              {shifterActive ? 'SLAM' : `SPEAR ${thunderSpears}`}
             </button>
           )}
         </div>
 
-        {/* Middle Row: Primary HOOK (Tap-Toggle + Auto-Reel) & Big SLASH */}
+        {/* Middle Row: Primary HOOK (hidden while shifted!) & Big SLASH/PUNCH */}
         <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            onPointerDown={toggleDualHook}
-            style={{ touchAction: 'none' }}
-            className={`w-16 h-16 rounded-full border-2 text-[10px] font-bold uppercase shadow-xl transition-colors ${
-              hookToggled || hookLive
-                ? 'border-[#FFE08A] bg-[#5C4418]/90 text-[#FFE08A]'
-                : 'border-[#6CC9D8] bg-[#12272D]/85 text-[#9BE8F5]'
-            }`}
-          >
-            {hookToggled || hookLive ? 'HOOKED' : 'HOOK'}
-          </button>
+          {!shifterActive && (
+            <button
+              type="button"
+              onPointerDown={toggleDualHook}
+              style={{ touchAction: 'none' }}
+              className={`w-16 h-16 rounded-full border-2 text-[10px] font-bold uppercase shadow-xl transition-colors ${
+                hookToggled || hookLive
+                  ? 'border-[#FFE08A] bg-[#5C4418]/90 text-[#FFE08A]'
+                  : 'border-[#6CC9D8] bg-[#12272D]/85 text-[#9BE8F5]'
+              }`}
+            >
+              {hookToggled || hookLive ? 'HOOKED' : 'HOOK'}
+            </button>
+          )}
 
           <button
             type="button"
@@ -357,20 +373,22 @@ export function MobileControls() {
             style={{ touchAction: 'none' }}
             className="w-20 h-20 rounded-full border-2 border-[#E85A4A] bg-[#4A1714]/90 text-[#FFE0DA] text-[11px] font-bold uppercase shadow-xl"
           >
-            SLASH
+            {shifterActive ? 'PUNCH' : 'SLASH'}
           </button>
         </div>
 
-        {/* Bottom Row: DROP (release hooks) + JUMP / BURST */}
+        {/* Bottom Row: DROP (hidden while shifted!) + JUMP / BURST */}
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onPointerDown={releaseAllHooks}
-            style={{ touchAction: 'none' }}
-            className="px-3.5 py-2.5 rounded-full border border-[#E8DFCA]/45 bg-[#12161A]/85 text-[#E8DFCA] text-[9px] font-bold uppercase shadow-lg"
-          >
-            DROP
-          </button>
+          {!shifterActive && (
+            <button
+              type="button"
+              onPointerDown={releaseAllHooks}
+              style={{ touchAction: 'none' }}
+              className="px-3.5 py-2.5 rounded-full border border-[#E8DFCA]/45 bg-[#12161A]/85 text-[#E8DFCA] text-[9px] font-bold uppercase shadow-lg"
+            >
+              DROP
+            </button>
+          )}
           <button
             type="button"
             onPointerDown={(e) => {

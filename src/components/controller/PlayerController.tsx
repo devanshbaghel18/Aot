@@ -12,6 +12,7 @@ import {
   playerRuntime,
   resetInputState,
   spawnDamagePopup,
+  triggerDebrisBurst,
   triggerSparkBurst,
   triggerSteamBurst,
   useGameStore,
@@ -152,8 +153,8 @@ export function PlayerController() {
       return;
     }
 
-    // Buddy Action Command [B]
-    if (inputState.buddyJustPressed) {
+    // Buddy Action Command [B] (Scout squad command — disabled while shifted so [B] fires Charged Hook!)
+    if (!playerRuntime.shifterActive && inputState.buddyJustPressed) {
       inputState.buddyJustPressed = false;
       playerRuntime.buddyCommandQueued = true;
     }
@@ -215,19 +216,172 @@ export function PlayerController() {
       }
     }
 
-    // Playable Attack Titan Transformation [T] (requires 100% Shifter Rage!)
+    // Playable Attack Titan Transformation [T] (requires 100% Shifter Rage; Free Roam starts ready!)
     if (playerRuntime.shifterBoltTimer > 0) {
       playerRuntime.shifterBoltTimer = Math.max(0, playerRuntime.shifterBoltTimer - dt);
     }
     if (playerRuntime.shifterActive) {
       playerRuntime.shifterTimer = Math.max(0, playerRuntime.shifterTimer - dt);
+      playerRuntime.titanRoarCooldown = Math.max(0, playerRuntime.titanRoarCooldown - dt);
+      playerRuntime.titanStamina = Math.min(
+        100,
+        playerRuntime.titanStamina + (playerRuntime.titanAction === 'idle' ? 18 : 6) * dt,
+      );
+      if (playerRuntime.titanActionTimer > 0) {
+        playerRuntime.titanActionTimer = Math.max(0, playerRuntime.titanActionTimer - dt);
+        const dur = Math.max(0.01, playerRuntime.titanActionDuration);
+        const prog = 1 - playerRuntime.titanActionTimer / dur;
+
+        // Impact frames for each brawler move
+        if (!playerRuntime.titanHitApplied) {
+          const hitThreshold =
+            playerRuntime.titanAction === 'roar'
+              ? 0.2
+              : playerRuntime.titanAction === 'jab'
+                ? 0.42
+                : playerRuntime.titanAction === 'slam'
+                  ? 0.48
+                  : 0.56;
+          if (prog >= hitThreshold) {
+            playerRuntime.titanHitApplied = true;
+            const act = playerRuntime.titanAction;
+            const fwdX = -Math.sin(playerRuntime.characterYaw);
+            const fwdZ = -Math.cos(playerRuntime.characterYaw);
+            const impactCenter = new THREE.Vector3(
+              playerRuntime.position.x + (act === 'slam' || act === 'roar' ? 0 : fwdX * 8.5),
+              playerRuntime.position.y + (act === 'roar' ? 8 : 2.5),
+              playerRuntime.position.z + (act === 'slam' || act === 'roar' ? 0 : fwdZ * 8.5),
+            );
+            const radius = act === 'roar' ? 36 : act === 'slam' ? 26 : act === 'charged_punch' ? 18 : 14;
+            const baseDmg = act === 'roar' ? 380 : act === 'slam' ? 1020 : act === 'charged_punch' ? 1480 : 640;
+
+            if (act === 'roar') {
+              soundEngine.playTitanRoar(1.0, playerRuntime.position);
+              triggerSteamBurst(impactCenter, 8.5, 18);
+              playerRuntime.cameraShake = Math.max(playerRuntime.cameraShake, 1.45);
+            } else if (act === 'slam') {
+              soundEngine.playTitanStep(1.0, 2.5, impactCenter);
+              soundEngine.playTimberCollapse(impactCenter);
+              triggerDebrisBurst(impactCenter, 24, 18, 0.72, ['#7C776E', '#5E5850', '#968B7F', '#B88B5A']);
+              triggerSteamBurst(impactCenter, 9.0, 20);
+              playerRuntime.cameraShake = Math.max(playerRuntime.cameraShake, 1.85);
+            } else if (act === 'charged_punch') {
+              soundEngine.playNapeKill();
+              soundEngine.playTitanStep(1.0, 2.2, impactCenter);
+              triggerDebrisBurst(impactCenter, 16, 20, 0.62, ['#FFE08A', '#7C776E', '#5E5850']);
+              triggerSparkBurst(impactCenter, new THREE.Vector3(0, 1, 0), '#FFE08A');
+              triggerSteamBurst(impactCenter, 6.2, 14);
+              playerRuntime.cameraShake = Math.max(playerRuntime.cameraShake, 1.5);
+              rb.setLinvel({ x: fwdX * 18, y: 2, z: fwdZ * 18 }, true);
+            } else {
+              soundEngine.playBladeSlash();
+              soundEngine.playTitanStep(0.8, 1.5, impactCenter);
+              triggerSparkBurst(impactCenter, new THREE.Vector3(0, 1, 0), '#FFF0C8');
+              playerRuntime.cameraShake = Math.max(playerRuntime.cameraShake, 0.75);
+            }
+
+            let hitCount = 0;
+            for (const t of liveTitans) {
+              if (t.state === 'dead' || t.state === 'dying') continue;
+              const dist = Math.hypot(t.position.x - impactCenter.x, t.position.z - impactCenter.z);
+              if (dist > radius + t.radius) continue;
+              hitCount++;
+              const canBreakArmor = act === 'charged_punch' || act === 'slam';
+              if (t.kind === 'armored' && !t.armorBroken && canBreakArmor) {
+                t.armorBroken = true;
+                spawnDamagePopup(t.torsoWorld, 'ARMOR SHATTERED!', '#FFE08A');
+              }
+              const armorMult = t.kind === 'armored' && !t.armorBroken ? 0.35 : 1.0;
+              const dmg = Math.round(baseDmg * armorMult);
+              t.hp = Math.max(0, t.hp - dmg);
+              t.regenCooldown = 4.4;
+              if (t.kind !== 'colossal') {
+                const inv = 1 / Math.max(dist, 0.001);
+                const push = act === 'slam' ? 14 : act === 'charged_punch' ? 18 : act === 'roar' ? 10 : 7;
+                t.position.x += (t.position.x - playerRuntime.position.x) * inv * push;
+                t.position.z += (t.position.z - playerRuntime.position.z) * inv * push;
+                t.state = 'staggered';
+                t.stateTimer = 0;
+              }
+              spawnDamagePopup(
+                t.torsoWorld,
+                `${dmg}`,
+                act === 'roar' ? '#4DFF9B' : act === 'charged_punch' ? '#FFE08A' : '#FFB266',
+                act === 'roar' ? 'ROAR!' : act === 'slam' ? 'SLAM!' : act === 'charged_punch' ? 'HOOK!' : 'PUNCH!',
+              );
+              if (t.hp <= 0) {
+                t.state = 'dying';
+                t.stateTimer = 0;
+                t.deathProgress = 0;
+                store.addKill(TITAN_SPECS[t.kind].scoreValue, true);
+                soundEngine.playNapeKill();
+                triggerSteamBurst(t.torsoWorld, t.height * 0.45, 18);
+                playerRuntime.shifterTimer = Math.min(28, playerRuntime.shifterTimer + 2.5);
+                playerRuntime.killFlash = 0.85;
+              }
+            }
+            if (hitCount > 0 && act !== 'roar') {
+              playerRuntime.hitstopTimer = COMBAT_CONFIG.hitstopDuration;
+            }
+          }
+        }
+        if (playerRuntime.titanActionTimer === 0) {
+          playerRuntime.titanAction = 'idle';
+          playerRuntime.titanHitApplied = false;
+        }
+      }
+
+      // Queue Attack Titan brawler inputs (overrides Scout blade/spear/ally/flare keys cleanly!)
+      if (playerRuntime.titanAction === 'idle') {
+        if (inputState.slashJustPressed && playerRuntime.titanStamina >= 18) {
+          inputState.slashJustPressed = false;
+          playerRuntime.titanStamina -= 18;
+          playerRuntime.titanPunchSide = playerRuntime.titanPunchSide === 1 ? -1 : 1;
+          playerRuntime.titanAction = 'jab';
+          playerRuntime.titanActionDuration = 0.42;
+          playerRuntime.titanActionTimer = 0.42;
+          playerRuntime.titanHitApplied = false;
+          playerRuntime.slashTimer = 0.25;
+        } else if (inputState.buddyJustPressed && playerRuntime.titanStamina >= 38) {
+          inputState.buddyJustPressed = false;
+          playerRuntime.titanStamina -= 38;
+          playerRuntime.titanAction = 'charged_punch';
+          playerRuntime.titanActionDuration = 0.78;
+          playerRuntime.titanActionTimer = 0.78;
+          playerRuntime.titanHitApplied = false;
+          triggerSteamBurst(playerRuntime.chestPosition, 3.2, 8);
+        } else if (inputState.spearJustPressed && playerRuntime.titanStamina >= 32) {
+          inputState.spearJustPressed = false;
+          playerRuntime.titanStamina -= 32;
+          playerRuntime.titanAction = 'slam';
+          playerRuntime.titanActionDuration = 0.76;
+          playerRuntime.titanActionTimer = 0.76;
+          playerRuntime.titanHitApplied = false;
+        } else if (inputState.flareJustPressed && playerRuntime.titanStamina >= 28 && playerRuntime.titanRoarCooldown <= 0) {
+          inputState.flareJustPressed = false;
+          playerRuntime.titanStamina -= 28;
+          playerRuntime.titanRoarCooldown = 6.0;
+          playerRuntime.titanAction = 'roar';
+          playerRuntime.titanActionDuration = 0.85;
+          playerRuntime.titanActionTimer = 0.85;
+          playerRuntime.titanHitApplied = false;
+        }
+      }
+      // Consume queued Scout keys so they don't fire simultaneously
+      inputState.slashJustPressed = false;
+      inputState.spearJustPressed = false;
+      inputState.flareJustPressed = false;
+      inputState.buddyJustPressed = false;
+
       if (playerRuntime.shifterTimer <= 0) {
         playerRuntime.shifterActive = false;
-        playerRuntime.shifterRage = 0;
-        triggerSteamBurst(playerRuntime.position, 5.5, 16);
-        store.setShifterHud(0, false);
+        playerRuntime.shifterRage = store.mode === 'freeroam' ? 100 : 0;
+        playerRuntime.titanAction = 'idle';
+        playerRuntime.titanActionTimer = 0;
+        triggerSteamBurst(playerRuntime.position, 6.5, 20);
+        store.setShifterHud(playerRuntime.shifterRage, false, 100);
       } else {
-        store.setShifterHud((playerRuntime.shifterTimer / 20) * 100, true);
+        store.setShifterHud((playerRuntime.shifterTimer / 28) * 100, true, playerRuntime.titanStamina);
       }
     }
     if (inputState.shifterJustPressed) {
@@ -239,17 +393,31 @@ export function PlayerController() {
           mh.position.set(playerRuntime.position.x, 0, playerRuntime.position.z);
         }
         playerRuntime.shifterActive = true;
-        playerRuntime.shifterTimer = 20.0;
-        playerRuntime.shifterBoltTimer = 0.45;
+        playerRuntime.shifterTimer = 28.0;
+        playerRuntime.shifterBoltTimer = 0.55;
+        playerRuntime.titanStamina = 100;
+        playerRuntime.titanAction = 'roar';
+        playerRuntime.titanActionDuration = 0.72;
+        playerRuntime.titanActionTimer = 0.72;
+        playerRuntime.titanHitApplied = true;
         playerRuntime.onHorse = false;
         store.setHorseHud(false, 100, 100, null);
-        store.setShifterHud(100, true);
+        store.setShifterHud(100, true, 100);
         releaseHook(playerRuntime.hooks.left);
         releaseHook(playerRuntime.hooks.right);
-        soundEngine.playTitanRoar(1.0);
+        soundEngine.playTitanRoar(1.0, playerRuntime.position);
         soundEngine.playNapeKill();
-        triggerSteamBurst(playerRuntime.position, 6.5, 22);
-        playerRuntime.cameraShake = 1.6;
+        triggerSteamBurst(playerRuntime.position, 8.0, 24);
+        triggerDebrisBurst(playerRuntime.position.clone().setY(1.0), 20, 16, 0.65, ['#FFE08A', '#7C776E', '#5E5850']);
+        playerRuntime.cameraShake = 1.85;
+      } else if (playerRuntime.shifterActive) {
+        // Voluntary early de-transform [T] back into Scout!
+        playerRuntime.shifterActive = false;
+        playerRuntime.titanAction = 'idle';
+        playerRuntime.titanActionTimer = 0;
+        playerRuntime.shifterRage = store.mode === 'freeroam' ? 100 : Math.min(80, Math.round((playerRuntime.shifterTimer / 28) * 100));
+        triggerSteamBurst(playerRuntime.position, 6.0, 16);
+        store.setShifterHud(playerRuntime.shifterRage, false, 100);
       }
     }
 
@@ -476,7 +644,11 @@ export function PlayerController() {
       playerRuntime.aimHitPoint.copy(aimTarget.point);
     }
 
-    // 3. Process Left / Right grappling hook attach & release queues independently (supports moving Titan anchors!)
+    // 3. Process Left / Right grappling hook attach & release queues independently (disabled in Attack Titan form!)
+    if (playerRuntime.shifterActive) {
+      inputState.leftHookQueued = false;
+      inputState.rightHookQueued = false;
+    }
     if (inputState.leftHookQueued) {
       inputState.leftHookQueued = false;
       if (targetAhead) {

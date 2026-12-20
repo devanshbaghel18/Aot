@@ -86,6 +86,21 @@ export function TitanEntity({ titan }: { titan: LiveTitan }) {
         pr.leftLeg.rotation.x = lSwing;
         pr.rightLeg.rotation.x = -lSwing;
       }
+      if (pr.jaw) {
+        const jOpen =
+          titan.state === 'steam_charge' || titan.state === 'steam_blast' || titan.state === 'windup'
+            ? 0.52
+            : 0.08;
+        pr.jaw.rotation.x = THREE.MathUtils.lerp(pr.jaw.rotation.x, jOpen, 0.14);
+      }
+      if (pr.steamShell) {
+        const blasting = titan.state === 'steam_blast';
+        pr.steamShell.visible = blasting;
+        if (blasting) {
+          const pulse = 1.0 + Math.sin(titan.stateTimer * 9) * 0.12 + Math.min(0.6, titan.stateTimer * 0.25);
+          pr.steamShell.scale.setScalar(pulse);
+        }
+      }
       return;
     }
 
@@ -158,6 +173,13 @@ export function TitanEntity({ titan }: { titan: LiveTitan }) {
       }
       if (pr.head) {
         pr.head.rotation.x = isRushing ? -0.36 : titan.state === 'blinded' ? -0.15 : 0.06;
+      }
+      if (pr.jaw) {
+        const open =
+          titan.state === 'boulder_throw' || titan.state === 'windup' || titan.state === 'attack' || titan.state === 'alert'
+            ? 0.56
+            : 0.08;
+        pr.jaw.rotation.x = THREE.MathUtils.lerp(pr.jaw.rotation.x, open, 0.22);
       }
       return;
     }

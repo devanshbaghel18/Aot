@@ -348,6 +348,13 @@ export function TitanManager() {
           }
         },
         onBoulderThrow: (origin, target) => {
+          triggerDebrisBurst(
+            new THREE.Vector3(origin.x, origin.y, origin.z),
+            10,
+            12,
+            0.48,
+            ['#6D645B', '#585049', '#8A8075'],
+          );
           const baseDir = new THREE.Vector3(
             target.x - origin.x,
             target.y - origin.y + 8,
@@ -375,6 +382,13 @@ export function TitanManager() {
             t.state === 'steam_blast' ? 6.5 : 3.2,
             t.state === 'steam_blast' ? 6 : 2,
           );
+          if (t.state === 'steam_blast' && Math.random() < 0.25) {
+            triggerDebrisBurst(t.position.clone().setY(1.2), 4, 14, 0.55, ['#FFAE42', '#6B665F']);
+          }
+        }
+        if (t.kind === 'armored' && t.state === 'bull_rush' && Math.random() < dt * 12) {
+          triggerSteamBurst(t.torsoWorld, 2.2, 2);
+          triggerDebrisBurst(t.position.clone().setY(0.8), 3, 9, 0.42, ['#7C776E', '#5E5850']);
         }
       }
 

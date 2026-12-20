@@ -38,6 +38,7 @@ export function HUD() {
   const nearHorseName = useGameStore((s) => s.nearHorseName);
   const shifterRage = useGameStore((s) => s.shifterRage);
   const shifterActive = useGameStore((s) => s.shifterActive);
+  const titanStamina = useGameStore((s) => s.titanStamina);
   const ringIdx = useGameStore((s) => s.ringIdx);
   const ringTotal = useGameStore((s) => s.ringTotal);
   const ringTimer = useGameStore((s) => s.ringTimer);
@@ -372,6 +373,22 @@ export function HUD() {
                     <div ref={gasFillRef} className="h-full w-full origin-left bg-[#6CC9D8]" />
                   </div>
                 </div>
+                {shifterActive && (
+                  <>
+                    <div className="flex items-center gap-1 bg-[#10291D]/90 px-1.5 py-0.5 rounded-full border border-[#4DFF9B]/45">
+                      <span className="text-[#4DFF9B] font-bold">T</span>
+                      <div className="w-8 h-1.5 bg-[#0C1A13] rounded-full overflow-hidden">
+                        <div className="h-full bg-[#4DFF9B]" style={{ width: `${Math.min(100, shifterRage)}%` }} />
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1 bg-[#261D0D]/90 px-1.5 py-0.5 rounded-full border border-[#FFE08A]/45">
+                      <span className="text-[#FFE08A] font-bold">S</span>
+                      <div className="w-8 h-1.5 bg-[#171208] rounded-full overflow-hidden">
+                        <div className="h-full bg-[#FFE08A]" style={{ width: `${Math.min(100, titanStamina)}%` }} />
+                      </div>
+                    </div>
+                  </>
+                )}
               </div>
             )}
           </div>
@@ -625,8 +642,8 @@ export function HUD() {
           )}
         </div>
 
-        {/* Contextual Attack Titan Shifter Rage Gauge (hidden at 0%) */}
-        {mode !== 'freeroam' && (shifterRage > 0 || shifterActive) && (
+        {/* Contextual Attack Titan Shifter Rage Gauge (shown in combat or when ready/active!) */}
+        {(shifterActive || (mode !== 'freeroam' && shifterRage > 0) || (mode === 'freeroam' && shifterRage >= 100)) && (
           <div className="pt-0.5">
             <div className="flex justify-between text-[8px] font-mono uppercase tracking-[0.16em] mb-0.5">
               <span className={shifterActive ? 'text-[#4DFF9B] font-bold' : shifterRage >= 100 ? 'text-[#FFE08A] animate-pulse font-bold' : 'text-[#E8DFCA]/70'}>
@@ -643,9 +660,38 @@ export function HUD() {
                 }}
               />
             </div>
+            {shifterActive && (
+              <div className="mt-1">
+                <div className="flex justify-between text-[7px] font-mono uppercase tracking-[0.14em] text-[#9BE8C5]/80 mb-0.5">
+                  <span>STAMINA</span>
+                  <span>{Math.round(titanStamina)}%</span>
+                </div>
+                <div className="h-1 bg-[#182921] rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-[#FFE08A] transition-all duration-100"
+                    style={{ width: `${Math.min(100, titanStamina)}%` }}
+                  />
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>
+      )}
+
+      {/* Compact bottom-center Attack Titan Brawler Moveset Bar (desktop only while shifted!) */}
+      {shifterActive && !showTouchControls && (
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#0E1316]/85 border border-[#4DFF9B]/45 font-mono text-[9px] uppercase tracking-[0.1em] text-[#E8DFCA] shadow-lg">
+          <span className={titanStamina >= 18 ? 'text-[#FFE08A] font-bold' : 'text-[#E8DFCA]/35'}>F Punch</span>
+          <span className="text-[#E8DFCA]/30">·</span>
+          <span className={titanStamina >= 38 ? 'text-[#FFB266] font-bold' : 'text-[#E8DFCA]/35'}>B Charge</span>
+          <span className="text-[#E8DFCA]/30">·</span>
+          <span className={titanStamina >= 32 ? 'text-[#FF9F38] font-bold' : 'text-[#E8DFCA]/35'}>V Slam</span>
+          <span className="text-[#E8DFCA]/30">·</span>
+          <span className={titanStamina >= 28 ? 'text-[#4DFF9B] font-bold' : 'text-[#E8DFCA]/35'}>G Roar</span>
+          <span className="text-[#E8DFCA]/30">·</span>
+          <span className="text-[#E8DFCA]/60">T Exit</span>
+        </div>
       )}
 
       {/* Bottom-right Speed / Gas / Hook Indicators (desktop only) */}

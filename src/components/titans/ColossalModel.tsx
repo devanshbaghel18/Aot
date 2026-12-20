@@ -6,12 +6,14 @@ import { getTitanMaterials } from './TitanMaterials';
 export interface ColossalPoseRefs {
   body?: THREE.Group | null;
   head?: THREE.Group | null;
+  jaw?: THREE.Group | null;
   leftArm?: THREE.Group | null;
   rightArm?: THREE.Group | null;
   leftLeg?: THREE.Group | null;
   rightLeg?: THREE.Group | null;
   napeMesh?: THREE.Mesh | null;
   coreMesh?: THREE.Mesh | null;
+  steamShell?: THREE.Mesh | null;
 }
 
 /**
@@ -109,6 +111,30 @@ export function ColossalModel({
         >
           <sphereGeometry args={[0.095, 10, 8]} />
         </mesh>
+
+        {/* Expanding Thermal Steam Blast Dome (hidden until steam_blast!) */}
+        <mesh
+          ref={(el) => {
+            refs.current.steamShell = el;
+          }}
+          position={[0, 0.22, 0]}
+          visible={false}
+        >
+          <sphereGeometry args={[0.42, 14, 10]} />
+          <meshBasicMaterial color="#F4EEE8" transparent opacity={0.22} side={THREE.DoubleSide} depthWrite={false} />
+        </mesh>
+
+        {/* Exposed clavicle tendon ridges framing the monumental shoulders */}
+        {([-1, 1] as const).map((side) => (
+          <mesh
+            key={`clav-${side}`}
+            position={[side * 0.115, 0.34, 0.068]}
+            rotation={[0, 0, side * -0.18]}
+            material={mats.colossalBone}
+          >
+            <boxGeometry args={[0.145, 0.016, 0.022]} />
+          </mesh>
+        ))}
 
         {/* Pale sternum & curved ribcage arcs */}
         <mesh position={[0, 0.205, 0.102]} material={mats.colossalBone}>
@@ -235,9 +261,20 @@ export function ColossalModel({
           <mesh position={[0, -0.034, 0.065]} material={mats.colossalBone}>
             <boxGeometry args={[0.054, 0.009, 0.008]} />
           </mesh>
-          <mesh position={[0, -0.048, 0.063]} material={mats.colossalBone}>
-            <boxGeometry args={[0.048, 0.008, 0.008]} />
-          </mesh>
+          {/* Hinged Skeletal Lower Jaw for ominous steam-blast roars */}
+          <group
+            ref={(el) => {
+              refs.current.jaw = el;
+            }}
+            position={[0, -0.036, 0.025]}
+          >
+            <mesh position={[0, -0.018, 0.03]} scale={[0.88, 0.45, 0.85]} material={mats.colossalMuscleDark}>
+              <boxGeometry args={[0.058, 0.024, 0.038]} />
+            </mesh>
+            <mesh position={[0, -0.008, 0.04]} material={mats.colossalBone}>
+              <boxGeometry args={[0.048, 0.008, 0.008]} />
+            </mesh>
+          </group>
         </group>
       </group>
     </group>

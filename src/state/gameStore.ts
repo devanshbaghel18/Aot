@@ -30,6 +30,7 @@ export type GamePhase = 'title' | 'playing';
 export type GameMode = 'hunt' | 'colossal' | 'freeroam';
 export type LightingMood = 'day' | 'sunset' | 'night';
 export type FlareColor = 'red' | 'green' | 'black';
+export type TitanAction = 'idle' | 'jab' | 'charged_punch' | 'slam' | 'roar';
 
 export interface TeleportRequest {
   position: [number, number, number];
@@ -111,6 +112,7 @@ interface GameStoreState {
   nearHorseName: string | null;
   shifterRage: number;
   shifterActive: boolean;
+  titanStamina: number;
 
   // Live Boss HUD state (Colossal / Armored / Beast)
   bossActive: boolean;
@@ -145,7 +147,7 @@ interface GameStoreState {
   toggleModifier: (key: keyof ChallengeModifiers) => void;
   setRingTrialState: (idx: number, total: number, timer: number, best?: number | null) => void;
   setHorseHud: (mounted: boolean, hp?: number, maxHp?: number, nearName?: string | null) => void;
-  setShifterHud: (rage: number, active: boolean) => void;
+  setShifterHud: (rage: number, active: boolean, stamina?: number) => void;
   setBossHud: (active: boolean, hp?: number, maxHp?: number, label?: string) => void;
 }
 
@@ -201,6 +203,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   nearHorseName: null,
   shifterRage: 0,
   shifterActive: false,
+  titanStamina: 100,
 
   bossActive: false,
   bossHp: 0,
@@ -234,10 +237,16 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     playerRuntime.onHorse = false;
     resetAllHorses();
     playerRuntime.cannonCooldown = 0;
-    playerRuntime.shifterRage = 0;
+    playerRuntime.shifterRage = mode === 'freeroam' ? 100 : 0;
     playerRuntime.shifterActive = false;
     playerRuntime.shifterTimer = 0;
     playerRuntime.shifterBoltTimer = 0;
+    playerRuntime.titanStamina = 100;
+    playerRuntime.titanAction = 'idle';
+    playerRuntime.titanActionTimer = 0;
+    playerRuntime.titanActionDuration = 0;
+    playerRuntime.titanRoarCooldown = 0;
+    playerRuntime.titanHitApplied = false;
     playerRuntime.damagePopups.length = 0;
     playerRuntime.projectileQueue.length = 0;
     playerRuntime.debrisQueue.length = 0;
@@ -268,8 +277,9 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       horseHp: 100,
       horseMaxHp: 100,
       nearHorseName: null,
-      shifterRage: 0,
+      shifterRage: mode === 'freeroam' ? 100 : 0,
       shifterActive: false,
+      titanStamina: 100,
       bossActive: false,
     });
   },
@@ -471,12 +481,18 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       return { onHorse, horseHp: nextHp, horseMaxHp: nextMax, nearHorseName: nextNear };
     }),
 
-  setShifterHud: (rage, active) =>
-    set((s) =>
-      Math.round(s.shifterRage) === Math.round(rage) && s.shifterActive === active
-        ? s
-        : { shifterRage: rage, shifterActive: active },
-    ),
+  setShifterHud: (rage, active, stamina) =>
+    set((s) => {
+      const nextStam = stamina ?? s.titanStamina;
+      if (
+        Math.round(s.shifterRage) === Math.round(rage) &&
+        s.shifterActive === active &&
+        Math.round(s.titanStamina) === Math.round(nextStam)
+      ) {
+        return s;
+      }
+      return { shifterRage: rage, shifterActive: active, titanStamina: nextStam };
+    }),
 
   setBossHud: (active, hp = 0, maxHp = 5000, label = '') =>
     set((s) =>
@@ -574,6 +590,13 @@ export interface PlayerRuntimeState {
   shifterActive: boolean;
   shifterTimer: number;
   shifterBoltTimer: number;
+  titanStamina: number;
+  titanAction: TitanAction;
+  titanActionTimer: number;
+  titanActionDuration: number;
+  titanPunchSide: -1 | 1;
+  titanRoarCooldown: number;
+  titanHitApplied: boolean;
 
   dangerActive: boolean;
   dangerAngle: number;
@@ -655,6 +678,13 @@ export const playerRuntime: PlayerRuntimeState = {
   shifterActive: false,
   shifterTimer: 0,
   shifterBoltTimer: 0,
+  titanStamina: 100,
+  titanAction: 'idle',
+  titanActionTimer: 0,
+  titanActionDuration: 0,
+  titanPunchSide: 1,
+  titanRoarCooldown: 0,
+  titanHitApplied: false,
 
   dangerActive: false,
   dangerAngle: 0,

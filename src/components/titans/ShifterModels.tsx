@@ -4,6 +4,7 @@ import { getTitanMaterials } from './TitanMaterials';
 export interface ShifterPoseRefs {
   body?: import('three').Group | null;
   head?: import('three').Group | null;
+  jaw?: import('three').Group | null;
   leftArm?: import('three').Group | null;
   rightArm?: import('three').Group | null;
   leftLeg?: import('three').Group | null;
@@ -150,7 +151,7 @@ export function ArmoredModel({
           />
         </mesh>
 
-        {/* Armored helmet head + dark recessed brow + restrained menacing amber eyes */}
+        {/* Armored cheek/jaw flanges + helmet head + dark recessed brow + menacing amber eyes */}
         <group
           ref={(el) => {
             refs.current.head = el;
@@ -163,6 +164,12 @@ export function ArmoredModel({
           <mesh position={[0, -0.036, 0.052]} scale={[1.05, 0.55, 0.6]} material={plateMat}>
             <sphereGeometry args={[0.058, 10, 8]} />
           </mesh>
+          {/* Distinct Reiner cheek armor flanges */}
+          {[-1, 1].map((side) => (
+            <mesh key={`cf-${side}`} position={[side * 0.058, -0.012, 0.044]} rotation={[0, side * 0.45, side * -0.18]} material={plateMat}>
+              <boxGeometry args={[0.024, 0.044, 0.036]} />
+            </mesh>
+          ))}
           <mesh position={[0, 0.014, 0.058]} scale={[1.2, 0.28, 0.38]} material={mats.mouthDark}>
             <boxGeometry args={[0.08, 0.045, 0.04]} />
           </mesh>
@@ -285,6 +292,20 @@ export function BeastModel({ poseRef }: { poseRef?: React.MutableRefObject<Shift
           <mesh position={[0, -0.032, 0.082]} material={mats.bone}>
             <boxGeometry args={[0.056, 0.012, 0.01]} />
           </mesh>
+          {/* Animated Hinged Bearded Ape Jaw for boulder-throw roars */}
+          <group
+            ref={(el) => {
+              refs.current.jaw = el;
+            }}
+            position={[0, -0.028, 0.038]}
+          >
+            <mesh position={[0, -0.026, 0.028]} scale={[0.98, 0.65, 0.78]} material={mats.beastFur}>
+              <sphereGeometry args={[0.048, 8, 7]} />
+            </mesh>
+            <mesh position={[0, -0.01, 0.044]} material={mats.bone}>
+              <boxGeometry args={[0.048, 0.01, 0.009]} />
+            </mesh>
+          </group>
         </group>
       </group>
     </group>
