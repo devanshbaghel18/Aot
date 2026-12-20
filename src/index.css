@@ -1,0 +1,55 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background-color: #14100d;
+    font-family: 'Barlow', system-ui, -apple-system, sans-serif;
+    color-scheme: dark;
+  }
+
+  canvas {
+    display: block;
+    outline: none;
+  }
+
+  /* Cohesive dark-walnut & brass scrollbars */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(201, 162, 88, 0.45) rgba(20, 16, 13, 0.4);
+  }
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  *::-webkit-scrollbar-track {
+    background: rgba(20, 16, 13, 0.4);
+  }
+  *::-webkit-scrollbar-thumb {
+    background: rgba(201, 162, 88, 0.45);
+    border-radius: 999px;
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background: rgba(224, 184, 106, 0.7);
+  }
+}
+
+/* Global reduced-motion respect across overlays and transitions */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

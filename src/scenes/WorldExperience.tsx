@@ -1,0 +1,120 @@
+import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { GameScene } from './GameScene';
+import { StartScreen } from '../components/interface/StartScreen';
+import { HUD } from '../components/interface/HUD';
+import { PauseMenu } from '../components/interface/PauseMenu';
+import { DebugTelemetry } from '../components/interface/DebugTelemetry';
+import { MobileControls } from '../components/interface/MobileControls';
+import { useGameStore } from '../state/gameStore';
+
+class SceneErrorBoundary extends Component<
+  { children: ReactNode },
+  { error: Error | null }
+> {
+  state: { error: Error | null } = { error: null };
+
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error('AOT Game WebGL Error:', error, info);
+  }
+
+  render() {
+    if (this.state.error) {
+      return (
+        <div className="fixed inset-0 flex flex-col items-center justify-center bg-[#0E1012] text-[#F2EBDC] p-8 text-center font-mono">
+          <h1 className="font-display text-3xl text-[#C29F5B] mb-3">
+            3D Scene Unavailable
+          </h1>
+          <p className="max-w-md text-xs text-[#E5DEC9]/75 mb-6">
+            {this.state.error.message}
+          </p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="px-6 py-2.5 border border-[#C29F5B] text-xs tracking-[0.2em] uppercase hover:bg-[#C29F5B] hover:text-[#141210]"
+          >
+            Retry 3D
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+export default function WorldExperience() {
+  const phase = useGameStore((s) => s.phase);
+  const paused = useGameStore((s) => s.paused);
+  const photoMode = useGameStore((s) => s.photoMode);
+  const isDead = useGameStore((s) => s.isDead);
+  const kills = useGameStore((s) => s.kills);
+  const score = useGameStore((s) => s.score);
+  const wave = useGameStore((s) => s.wave);
+  const rankGrade = useGameStore((s) => s.rankGrade);
+  const bestRecord = useGameStore((s) => s.bestRecord);
+  const requestReset = useGameStore((s) => s.requestReset);
+  const returnToTitle = useGameStore((s) => s.returnToTitle);
+
+  return (
+    <main className="relative w-screen h-screen overflow-hidden bg-[#141210]">
+      <SceneErrorBoundary>
+        <GameScene />
+      </SceneErrorBoundary>
+
+      {phase === 'title' && <StartScreen />}
+      {phase === 'playing' && !photoMode && <HUD />}
+      {phase === 'playing' && !photoMode && <DebugTelemetry />}
+      {phase === 'playing' && !photoMode && <MobileControls />}
+      {phase === 'playing' && paused && !photoMode && !isDead && <PauseMenu />}
+
+      {phase === 'playing' && photoMode && (
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 px-4 py-1.5 rounded-full bg-[#0E1316]/72 border border-[#DFB86B]/55 text-[#FFF4DC] font-mono text-[10px] tracking-[0.2em] uppercase">
+          Photo Mode · Drag to Orbit · Scroll Zoom · Press <b className="text-[#FFE08A]">P</b> to Exit
+        </div>
+      )}
+
+      {phase === 'playing' && isDead && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#180808]/82 backdrop-blur-md p-6">
+          <div className="w-full max-w-md border border-[#C84C3F]/75 bg-[#161110]/96 p-8 text-center text-[#F2EBDC] shadow-2xl">
+            <p className="font-mono text-[10px] tracking-[0.3em] text-[#E87A6A] uppercase mb-2">
+              Scout Fallen
+            </p>
+            <h2 className="font-display text-4xl font-bold tracking-[0.14em] text-[#FFF4DC] mb-2">
+              DEFEATED
+            </h2>
+            <div className="inline-block font-display text-5xl font-bold text-[#FFE08A] my-2 drop-shadow-[0_0_18px_rgba(255,224,138,0.45)]">
+              {rankGrade}
+            </div>
+            <div className="flex justify-center gap-6 font-mono text-xs my-5 text-[#E8DFCA]/85">
+              <div><div className="text-[9px] text-[#DFB86B]">WAVE</div><b className="text-lg">{wave}</b></div>
+              <div><div className="text-[9px] text-[#DFB86B]">KILLS</div><b className="text-lg">{kills}</b></div>
+              <div><div className="text-[9px] text-[#DFB86B]">SCORE</div><b className="text-lg">{score.toLocaleString()}</b></div>
+            </div>
+            <p className="font-mono text-[10px] text-[#E8DFCA]/60 uppercase mb-6">
+              Personal Best: {bestRecord.bestRank} · {bestRecord.highScore.toLocaleString()}
+            </p>
+            <div className="flex flex-wrap gap-3 justify-center font-mono text-xs tracking-[0.2em] uppercase">
+              <button
+                type="button"
+                onClick={requestReset}
+                className="px-8 py-3 bg-[#C84C3F] text-[#FFF8F0] font-bold hover:bg-[#DC5A4C] transition-colors cursor-pointer"
+              >
+                Retry Hunt
+              </button>
+              <button
+                type="button"
+                onClick={returnToTitle}
+                className="px-6 py-3 border border-[#E8DFCA]/30 text-[#E8DFCA] hover:border-[#DFB86B] transition-colors cursor-pointer"
+              >
+                Title
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </main>
+  );
+}
