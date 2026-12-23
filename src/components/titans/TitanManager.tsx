@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { CAMPAIGN_CHAPTERS } from '../../config/campaign';
 import {
   applyPlayerDamage,
   playerRuntime,
@@ -93,10 +94,25 @@ function createTitan(kind: TitanClass, x: number, z: number, hpMult = 1, forcedI
   return titan;
 }
 
-function buildWave(waveNum: number, mode: string, allAbnormals = false, maxCap = 14, squadSize = 1): LiveTitan[] {
+function buildWave(
+  waveNum: number,
+  mode: string,
+  allAbnormals = false,
+  maxCap = 14,
+  squadSize = 1,
+  campaignChapter = 0,
+): LiveTitan[] {
   const list: LiveTitan[] = [];
   // Gentle co-op HP scaling so 5 Scouts still need coordination!
   const hpMult = 1 + Math.max(0, squadSize - 1) * 0.3;
+
+  if (mode === 'campaign') {
+    const ch = CAMPAIGN_CHAPTERS[Math.max(0, Math.min(CAMPAIGN_CHAPTERS.length - 1, campaignChapter))];
+    for (const sp of ch.enemies) {
+      list.push(createTitan(sp.kind, sp.x, sp.z, hpMult));
+    }
+    return list;
+  }
 
   if (mode === 'colossal') {
     list.push(createTitan('colossal', 0, 295, hpMult));
@@ -191,7 +207,7 @@ export function TitanManager() {
       const allAbnormals = st.modifiers.allAbnormals;
       const cap = st.quality === 'low' ? 8 : 14;
       const squadSize = netClient.isCoopActive() ? Math.max(1, netSt.members.length) : 1;
-      const fresh = buildWave(waveNum, mode, allAbnormals, cap, squadSize);
+      const fresh = buildWave(waveNum, mode, allAbnormals, cap, squadSize, st.campaignChapter);
       liveTitans.length = 0;
       liveTitans.push(...fresh);
       setRenderList([...fresh]);
@@ -575,7 +591,14 @@ export function TitanManager() {
       setRenderList([...remaining]);
     }
 
-    if ((mode === 'hunt' || mode === 'colossal') && !isDead && aliveCount === 0 && liveTitans.length === 0) {
+    if (mode === 'campaign' && !isDead && aliveCount === 0 && liveTitans.length === 0) {
+      waveClearDelay.current += dt;
+      if (waveClearDelay.current >= 1.1) {
+        waveClearDelay.current = 0;
+        soundEngine.playBellDiscovery();
+        useGameStore.getState().completeCampaignChapter();
+      }
+    } else if ((mode === 'hunt' || mode === 'colossal') && !isDead && aliveCount === 0 && liveTitans.length === 0) {
       waveClearDelay.current += dt;
       if (waveClearDelay.current >= 3.0) {
         waveClearDelay.current = 0;

@@ -21,13 +21,18 @@ import {
   type GameSettings,
 } from '../config/settings';
 import {
+  CAMPAIGN_CHAPTERS,
+  loadUnlockedChapter,
+  saveUnlockedChapter,
+} from '../config/campaign';
+import {
   detectDefaultQuality,
   saveQualityPreset,
   type QualityPreset,
 } from '../config/qualityConfig';
 
 export type GamePhase = 'title' | 'playing';
-export type GameMode = 'hunt' | 'colossal' | 'freeroam';
+export type GameMode = 'hunt' | 'colossal' | 'freeroam' | 'campaign';
 export type LightingMood = 'day' | 'sunset' | 'night';
 export type FlareColor = 'red' | 'green' | 'black';
 export type TitanAction = 'idle' | 'jab' | 'charged_punch' | 'slam' | 'roar';
@@ -120,7 +125,17 @@ interface GameStoreState {
   bossMaxHp: number;
   bossStateLabel: string;
 
-  enterWorld: (mode?: GameMode) => void;
+  // 4-Chapter Story Campaign state
+  campaignChapter: number;
+  campaignUnlocked: number;
+  campaignBriefingOpen: boolean;
+  campaignStageCleared: boolean;
+  campaignVictory: boolean;
+
+  enterWorld: (mode?: GameMode, chapterIdx?: number) => void;
+  startNextChapter: () => void;
+  dismissBriefing: () => void;
+  completeCampaignChapter: () => void;
   returnToTitle: () => void;
   setMood: (mood: LightingMood) => void;
   setLoadout: (loadout: LoadoutId) => void;
@@ -210,10 +225,25 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   bossMaxHp: 5000,
   bossStateLabel: '',
 
-  enterWorld: (mode = 'hunt') => {
+  campaignChapter: 0,
+  campaignUnlocked: loadUnlockedChapter(),
+  campaignBriefingOpen: false,
+  campaignStageCleared: false,
+  campaignVictory: false,
+
+  enterWorld: (mode = 'hunt', chapterIdx = 0) => {
     const spec = LOADOUTS[get().loadout];
     const mods = get().modifiers;
-    const autoMood: LightingMood = mods.nightFog ? 'night' : mode === 'colossal' ? 'sunset' : 'day';
+    const ch = mode === 'campaign' ? CAMPAIGN_CHAPTERS[Math.max(0, Math.min(CAMPAIGN_CHAPTERS.length - 1, chapterIdx))] : null;
+    const autoMood: LightingMood = ch
+      ? ch.mood
+      : mods.nightFog
+        ? 'night'
+        : mode === 'colossal'
+          ? 'sunset'
+          : 'day';
+    const startRage = ch ? ch.startRage : mode === 'freeroam' ? 100 : 0;
+    const startSpears = spec.thunderSpears + (ch ? ch.bonusSpears : 0);
     playerRuntime.health = spec.maxHealth;
     playerRuntime.maxHealth = spec.maxHealth;
     playerRuntime.maxGas = spec.maxGas;
@@ -222,7 +252,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     playerRuntime.damageFlash = 0;
     playerRuntime.bladeDurability = COMBAT_CONFIG.maxBladeDurability;
     playerRuntime.spareBlades = spec.spareBlades;
-    playerRuntime.thunderSpears = spec.thunderSpears;
+    playerRuntime.thunderSpears = startSpears;
     playerRuntime.comboTimer = 0;
     playerRuntime.slashTimer = 0;
     playerRuntime.slashCooldown = 0;
@@ -237,7 +267,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     playerRuntime.onHorse = false;
     resetAllHorses();
     playerRuntime.cannonCooldown = 0;
-    playerRuntime.shifterRage = mode === 'freeroam' ? 100 : 0;
+    playerRuntime.shifterRage = startRage;
     playerRuntime.shifterActive = false;
     playerRuntime.shifterTimer = 0;
     playerRuntime.shifterBoltTimer = 0;
@@ -254,13 +284,13 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       phase: 'playing',
       mode,
       mood: autoMood,
-      paused: false,
+      paused: Boolean(ch),
       photoMode: false,
       isDead: false,
       health: spec.maxHealth,
       maxHealth: spec.maxHealth,
       spareBlades: spec.spareBlades,
-      thunderSpears: spec.thunderSpears,
+      thunderSpears: startSpears,
       kills: 0,
       score: 0,
       combo: 0,
@@ -277,12 +307,73 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       horseHp: 100,
       horseMaxHp: 100,
       nearHorseName: null,
-      shifterRage: mode === 'freeroam' ? 100 : 0,
+      shifterRage: startRage,
       shifterActive: false,
       titanStamina: 100,
       bossActive: false,
+      campaignChapter: ch ? ch.index : 0,
+      campaignBriefingOpen: Boolean(ch),
+      campaignStageCleared: false,
+      campaignVictory: false,
+      teleportRequest: ch
+        ? { position: ch.spawnPos, yaw: ch.spawnYaw, id: Date.now() }
+        : null,
     });
   },
+
+  startNextChapter: () => {
+    const nextIdx = Math.min(CAMPAIGN_CHAPTERS.length - 1, get().campaignChapter + 1);
+    const ch = CAMPAIGN_CHAPTERS[nextIdx];
+    const spec = LOADOUTS[get().loadout];
+    const startSpears = spec.thunderSpears + ch.bonusSpears;
+    playerRuntime.health = spec.maxHealth;
+    playerRuntime.gas = spec.maxGas;
+    playerRuntime.bladeDurability = COMBAT_CONFIG.maxBladeDurability;
+    playerRuntime.spareBlades = spec.spareBlades;
+    playerRuntime.thunderSpears = startSpears;
+    playerRuntime.shifterActive = false;
+    playerRuntime.shifterTimer = 0;
+    playerRuntime.shifterRage = ch.startRage;
+    playerRuntime.titanAction = 'idle';
+    playerRuntime.titanActionTimer = 0;
+    playerRuntime.grabbedByTitanId = null;
+    playerRuntime.onHorse = false;
+    resetAllHorses();
+    set((s) => ({
+      mood: ch.mood,
+      paused: true,
+      isDead: false,
+      health: spec.maxHealth,
+      spareBlades: spec.spareBlades,
+      thunderSpears: startSpears,
+      shifterRage: ch.startRage,
+      shifterActive: false,
+      campaignChapter: nextIdx,
+      campaignBriefingOpen: true,
+      campaignStageCleared: false,
+      campaignVictory: false,
+      bossActive: false,
+      resetCounter: s.resetCounter + 1,
+      teleportRequest: { position: ch.spawnPos, yaw: ch.spawnYaw, id: Date.now() + nextIdx },
+    }));
+  },
+
+  dismissBriefing: () =>
+    set({ campaignBriefingOpen: false, paused: false }),
+
+  completeCampaignChapter: () =>
+    set((s) => {
+      if (s.campaignStageCleared || s.campaignVictory) return s;
+      const isFinal = s.campaignChapter >= CAMPAIGN_CHAPTERS.length - 1;
+      const unlocked = saveUnlockedChapter(isFinal ? CAMPAIGN_CHAPTERS.length - 1 : s.campaignChapter + 1);
+      if (document.pointerLockElement) document.exitPointerLock?.();
+      return {
+        paused: true,
+        campaignUnlocked: unlocked,
+        campaignStageCleared: !isFinal,
+        campaignVictory: isFinal,
+      };
+    }),
 
   returnToTitle: () =>
     set({
@@ -295,6 +386,9 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       nearCannonIdx: -1,
       grabbedActive: false,
       bossActive: false,
+      campaignBriefingOpen: false,
+      campaignStageCleared: false,
+      campaignVictory: false,
     }),
 
   setMood: (mood) => set({ mood }),
@@ -324,7 +418,11 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   toggleDebugOverlay: () => set((s) => ({ showDebugOverlay: !s.showDebugOverlay })),
 
   requestReset: () => {
-    const spec = LOADOUTS[get().loadout];
+    const curState = get();
+    const spec = LOADOUTS[curState.loadout];
+    const ch = curState.mode === 'campaign' ? CAMPAIGN_CHAPTERS[curState.campaignChapter] : null;
+    const startSpears = spec.thunderSpears + (ch ? ch.bonusSpears : 0);
+    const startRage = ch ? ch.startRage : curState.mode === 'freeroam' ? 100 : 0;
     playerRuntime.health = spec.maxHealth;
     playerRuntime.maxHealth = spec.maxHealth;
     playerRuntime.maxGas = spec.maxGas;
@@ -333,7 +431,12 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     playerRuntime.damageFlash = 0;
     playerRuntime.bladeDurability = COMBAT_CONFIG.maxBladeDurability;
     playerRuntime.spareBlades = spec.spareBlades;
-    playerRuntime.thunderSpears = spec.thunderSpears;
+    playerRuntime.thunderSpears = startSpears;
+    playerRuntime.shifterRage = startRage;
+    playerRuntime.shifterActive = false;
+    playerRuntime.shifterTimer = 0;
+    playerRuntime.titanAction = 'idle';
+    playerRuntime.titanActionTimer = 0;
     playerRuntime.comboTimer = 0;
     playerRuntime.slashTimer = 0;
     playerRuntime.slashCooldown = 0;
@@ -354,7 +457,13 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       health: spec.maxHealth,
       maxHealth: spec.maxHealth,
       spareBlades: spec.spareBlades,
-      thunderSpears: spec.thunderSpears,
+      thunderSpears: startSpears,
+      shifterRage: startRage,
+      shifterActive: false,
+      campaignBriefingOpen: false,
+      campaignStageCleared: false,
+      campaignVictory: false,
+      teleportRequest: ch ? { position: ch.spawnPos, yaw: ch.spawnYaw, id: Date.now() } : null,
       combo: 0,
       grabbedActive: false,
       grabProgress: 0,

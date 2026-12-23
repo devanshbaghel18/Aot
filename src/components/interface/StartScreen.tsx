@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
-import { SlidersHorizontal, Users, X } from 'lucide-react';
+import { BookOpen, SlidersHorizontal, Users, X } from 'lucide-react';
+import { CAMPAIGN_CHAPTERS } from '../../config/campaign';
 import { LOADOUTS, LOADOUT_LIST } from '../../config/loadouts';
 import { detectGpuInfo, QUALITY_PRESETS, type QualityPreset } from '../../config/qualityConfig';
 import { useGameStore } from '../../state/gameStore';
@@ -15,10 +16,12 @@ export function StartScreen() {
   const quality = useGameStore((s) => s.quality);
   const setQuality = useGameStore((s) => s.setQuality);
   const bestRecord = useGameStore((s) => s.bestRecord);
+  const campaignUnlocked = useGameStore((s) => s.campaignUnlocked);
   const setLobbyOpen = useNetStore((s) => s.setLobbyOpen);
   const roomCode = useNetStore((s) => s.roomCode);
   const memberCount = useNetStore((s) => s.members.length);
   const [optionsOpen, setOptionsOpen] = useState(false);
+  const [campaignOpen, setCampaignOpen] = useState(false);
   const gpuInfo = detectGpuInfo();
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -37,19 +40,20 @@ export function StartScreen() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.code === 'Escape' && optionsOpen) {
+      if (e.code === 'Escape' && (optionsOpen || campaignOpen)) {
         e.preventDefault();
         setOptionsOpen(false);
+        setCampaignOpen(false);
         return;
       }
-      if (e.code === 'Enter' && !optionsOpen) {
+      if (e.code === 'Enter' && !optionsOpen && !campaignOpen) {
         e.preventDefault();
         useGameStore.getState().enterWorld('hunt');
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [optionsOpen]);
+  }, [optionsOpen, campaignOpen]);
 
   const activeLoadout = LOADOUTS[loadout];
   const activeQuality = QUALITY_PRESETS[quality];
@@ -105,8 +109,17 @@ export function StartScreen() {
         <div className="stagger-in pointer-events-auto mt-7 flex flex-wrap items-center justify-center gap-3">
           <button
             type="button"
+            onClick={() => setCampaignOpen(true)}
+            className="inline-flex items-center gap-2 px-8 py-3.5 rounded-full border border-[#FFE08A] bg-[#5C4319]/90 text-[#FFF4DC] font-mono text-xs font-bold tracking-[0.22em] uppercase transition-all duration-200 hover:bg-[#C29F5B] hover:text-[#141210] cursor-pointer shadow-lg"
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            Campaign
+          </button>
+
+          <button
+            type="button"
             onClick={() => enterWorld('hunt')}
-            className="px-10 py-3.5 rounded-full border border-[#E87A6A] bg-[#A8372D] text-[#FFF8F0] font-mono text-xs font-bold tracking-[0.24em] uppercase transition-all duration-200 hover:bg-[#C24236] hover:shadow-[0_0_24px_rgba(200,76,63,0.5)] cursor-pointer"
+            className="px-9 py-3.5 rounded-full border border-[#E87A6A] bg-[#A8372D] text-[#FFF8F0] font-mono text-xs font-bold tracking-[0.24em] uppercase transition-all duration-200 hover:bg-[#C24236] hover:shadow-[0_0_24px_rgba(200,76,63,0.5)] cursor-pointer"
           >
             Hunt Mode
           </button>
@@ -114,7 +127,7 @@ export function StartScreen() {
           <button
             type="button"
             onClick={() => enterWorld('colossal')}
-            className="px-8 py-3.5 rounded-full border border-[#FF9F38] bg-[#4B1E14]/90 text-[#FFE4BD] font-mono text-xs font-bold tracking-[0.22em] uppercase transition-all duration-200 hover:bg-[#D95B26] hover:text-[#FFF8F0] cursor-pointer"
+            className="px-7 py-3.5 rounded-full border border-[#FF9F38] bg-[#4B1E14]/90 text-[#FFE4BD] font-mono text-xs font-bold tracking-[0.22em] uppercase transition-all duration-200 hover:bg-[#D95B26] hover:text-[#FFF8F0] cursor-pointer"
           >
             Colossal Raid
           </button>
@@ -156,6 +169,70 @@ export function StartScreen() {
         <span><b className="text-[#FF9E8A]">F</b> Slash</span>
         <span><b className="text-[#8CE2F2]">ESC</b> Pause &amp; Controls</span>
       </div>
+
+      {/* 4-Chapter Story Campaign Selector */}
+      {campaignOpen && (
+        <div
+          className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-[#0B0F12]/85 backdrop-blur-md p-4"
+          onClick={() => setCampaignOpen(false)}
+        >
+          <div
+            className="w-full max-w-lg border border-[#C9A258]/70 bg-[#12181C] p-5 sm:p-6 text-[#EFE8D5] shadow-2xl rounded-xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-[#E8DFCA]/15 pb-3">
+              <div>
+                <p className="font-mono text-[9px] tracking-[0.26em] text-[#DFB86B] uppercase">
+                  Scout Regiment Archives
+                </p>
+                <h2 className="font-display text-2xl tracking-[0.12em] text-[#FBF4E4]">
+                  Story Campaign
+                </h2>
+              </div>
+              <button
+                type="button"
+                aria-label="Close campaign selector"
+                onClick={() => setCampaignOpen(false)}
+                className="p-1.5 rounded-full border border-[#E8DFCA]/20 text-[#E8DFCA]/75 hover:border-[#FFE08A] hover:text-[#FFE08A] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              {CAMPAIGN_CHAPTERS.map((ch) => {
+                const locked = ch.index > campaignUnlocked;
+                return (
+                  <button
+                    key={ch.index}
+                    type="button"
+                    onClick={() => {
+                      setCampaignOpen(false);
+                      enterWorld('campaign', ch.index);
+                    }}
+                    className={`w-full px-4 py-3 rounded-lg border text-left transition-all cursor-pointer flex items-center justify-between gap-3 ${
+                      locked
+                        ? 'bg-[#0E1316]/70 border-[#E8DFCA]/15 hover:border-[#DFB86B]/50'
+                        : 'bg-[#191510] border-[#DFB86B]/45 hover:border-[#FFE08A] hover:bg-[#221C14]'
+                    }`}
+                  >
+                    <div>
+                      <div className="font-mono text-[10px] tracking-[0.2em] text-[#FFE08A] uppercase">
+                        Chapter {ch.roman} · {ch.location}
+                      </div>
+                      <div className="font-display text-lg text-[#FBF4E4]">{ch.title}</div>
+                      <div className="font-mono text-[9px] text-[#E8DFCA]/65 mt-0.5">{ch.objective}</div>
+                    </div>
+                    <span className="font-mono text-[9px] tracking-[0.16em] uppercase px-2.5 py-1 rounded-full border border-[#FFE08A]/40 text-[#FFE08A] shrink-0">
+                      {locked ? 'Jump In' : 'Play'}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Collapsible Loadout & Settings Drawer */}
       {optionsOpen && (

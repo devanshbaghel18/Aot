@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Volume2, VolumeX, Pause, RotateCcw, Heart, Sword, Flame, Mic, MicOff } from 'lucide-react';
 import { COMBAT_CONFIG, ODM_CONFIG } from '../../config/gameConfig';
+import { CAMPAIGN_CHAPTERS } from '../../config/campaign';
 import { CITY_LAYOUT } from '../../data/cityLayout';
 import { playerRuntime, useGameStore } from '../../state/gameStore';
 import { soundEngine } from '../../systems/audio/soundEngine';
@@ -17,6 +18,8 @@ import { useVoiceStore } from '../../systems/multiplayer/voiceChat';
  */
 export function HUD() {
   const mode = useGameStore((s) => s.mode);
+  const campaignChapter = useGameStore((s) => s.campaignChapter);
+  const activeChapter = CAMPAIGN_CHAPTERS[campaignChapter] ?? CAMPAIGN_CHAPTERS[0];
   const health = useGameStore((s) => s.health);
   const maxHealth = useGameStore((s) => s.maxHealth);
   const spareBlades = useGameStore((s) => s.spareBlades);
@@ -333,11 +336,22 @@ export function HUD() {
           <span className="w-2 h-2 mt-1 bg-[#DFB86B] rotate-45 shrink-0" />
           <div className="leading-none">
             <div className="font-display text-xs sm:text-base font-bold tracking-[0.14em] text-[#FBF4E4] drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
-              {mode === 'colossal' ? 'COLOSSAL RAID' : mode === 'hunt' ? `WAVE ${wave}` : 'FREE ROAM'}
+              {mode === 'campaign'
+                ? `CH ${activeChapter.roman} · ${activeChapter.title.toUpperCase()}`
+                : mode === 'colossal'
+                  ? 'COLOSSAL RAID'
+                  : mode === 'hunt'
+                    ? `WAVE ${wave}`
+                    : 'FREE ROAM'}
               <span className="ml-2 font-mono text-[10px] sm:text-[11px] font-medium text-[#E87A6A]">
                 {titansAlive} TITAN{titansAlive === 1 ? '' : 'S'}
               </span>
             </div>
+            {mode === 'campaign' && !showTouchControls && (
+              <div className="text-[9px] font-mono tracking-[0.14em] text-[#FFE08A]/85 uppercase mt-0.5 drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]">
+                {activeChapter.objective}
+              </div>
+            )}
             {mode !== 'freeroam' && kills > 0 && !showTouchControls && (
               <div className="text-[9px] font-mono tracking-[0.18em] text-[#E8DFCA]/75 uppercase mt-0.5">
                 {kills} KILL{kills === 1 ? '' : 'S'}
