@@ -7,6 +7,7 @@ import { detectDefaultQuality, QUALITY_PRESETS } from '../config/qualityConfig';
 import { resetInputState, useGameStore } from '../state/gameStore';
 import { soundEngine } from '../systems/audio/soundEngine';
 import { Atmosphere } from '../components/world/Atmosphere';
+import { WeatherSystem } from '../components/world/WeatherSystem';
 import { WalledCity } from '../components/world/WalledCity';
 import { CityDetails } from '../components/world/CityDetails';
 import { WallTitans } from '../components/world/WallTitans';
@@ -37,6 +38,7 @@ function SceneContent() {
   return (
     <>
       <Atmosphere />
+      <WeatherSystem />
       {qCfg.useHdri && (
         <Suspense fallback={null}>
           <GpuHdriEnvironment />

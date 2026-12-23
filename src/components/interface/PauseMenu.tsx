@@ -97,23 +97,44 @@ export function PauseMenu() {
         {/* Tab 1: Play */}
         {tab === 'play' && (
           <div className="space-y-4">
-            <div className="flex items-center justify-between gap-3 py-2.5 px-3 bg-[#0E1316] border border-[#E8DFCA]/10 rounded-lg font-mono text-[10px] uppercase tracking-[0.16em]">
-              <span className="text-[#E8DFCA]/70">Atmosphere</span>
-              <div className="flex items-center gap-1">
-                {MOODS.map((m) => (
-                  <button
-                    key={m.key}
-                    type="button"
-                    onClick={() => setMood(m.key)}
-                    className={`px-2.5 py-1 rounded-full transition-colors cursor-pointer ${
-                      mood === m.key
-                        ? 'bg-[#C9A258] text-[#0F1316] font-bold'
-                        : 'text-[#E8DFCA]/65 hover:text-[#FBF4E4]'
-                    }`}
-                  >
-                    {m.label}
-                  </button>
-                ))}
+            <div className="space-y-2 py-2.5 px-3 bg-[#0E1316] border border-[#E8DFCA]/10 rounded-lg font-mono text-[10px] uppercase tracking-[0.16em]">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[#E8DFCA]/70">Atmosphere</span>
+                <div className="flex items-center gap-1">
+                  {MOODS.map((m) => (
+                    <button
+                      key={m.key}
+                      type="button"
+                      onClick={() => setMood(m.key)}
+                      className={`px-2.5 py-1 rounded-full transition-colors cursor-pointer ${
+                        mood === m.key
+                          ? 'bg-[#C9A258] text-[#0F1316] font-bold'
+                          : 'text-[#E8DFCA]/65 hover:text-[#FBF4E4]'
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="flex items-center justify-between gap-3 pt-1.5 border-t border-[#E8DFCA]/10">
+                <span className="text-[#E8DFCA]/70">Weather</span>
+                <div className="flex items-center gap-1">
+                  {(['auto', 'clear', 'rain', 'embers'] as const).map((w) => (
+                    <button
+                      key={w}
+                      type="button"
+                      onClick={() => setSettings({ weather: w })}
+                      className={`px-2 py-1 rounded-full transition-colors cursor-pointer text-[9px] ${
+                        (settings.weather ?? 'auto') === w
+                          ? 'bg-[#5CC8D7] text-[#0F1316] font-bold'
+                          : 'text-[#E8DFCA]/65 hover:text-[#FBF4E4]'
+                      }`}
+                    >
+                      {w}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 
@@ -206,6 +227,18 @@ export function PauseMenu() {
                 <span className="w-7 text-right text-[#DFB86B]">
                   {settings.fovOffset >= 0 ? `+${settings.fovOffset}` : settings.fovOffset}
                 </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-[#E8DFCA]/70">Adaptive Music</span>
+                <button
+                  type="button"
+                  onClick={() => setSettings({ musicEnabled: !(settings.musicEnabled ?? true) })}
+                  className={`px-3 py-1 rounded-full cursor-pointer ${
+                    (settings.musicEnabled ?? true) ? 'bg-[#C9A258] text-[#0F1316] font-bold' : 'bg-[#1D2428] text-[#E8DFCA]/65'
+                  }`}
+                >
+                  {(settings.musicEnabled ?? true) ? 'ON' : 'OFF'}
+                </button>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-[#E8DFCA]/70">Invert Y-Axis</span>

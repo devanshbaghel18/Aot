@@ -1,4 +1,5 @@
 export type TouchControlsMode = 'auto' | 'on' | 'off';
+export type WeatherMode = 'auto' | 'clear' | 'rain' | 'embers';
 
 export interface GameSettings {
   mouseSensitivity: number; // multiplier 0.4 .. 2.0
@@ -6,6 +7,8 @@ export interface GameSettings {
   invertY: boolean;
   masterVolume: number; // 0 .. 1
   touchControls: TouchControlsMode;
+  weather: WeatherMode;
+  musicEnabled: boolean;
 }
 
 export interface ChallengeModifiers {
@@ -25,6 +28,8 @@ export const DEFAULT_SETTINGS: GameSettings = {
   invertY: false,
   masterVolume: 0.5,
   touchControls: 'auto',
+  weather: 'auto',
+  musicEnabled: true,
 };
 
 export function loadSettings(): GameSettings {
