@@ -9,6 +9,7 @@ export interface ShifterPoseRefs {
   rightArm?: import('three').Group | null;
   leftLeg?: import('three').Group | null;
   rightLeg?: import('three').Group | null;
+  crystalShell?: import('three').Mesh | null;
 }
 
 /**
@@ -306,6 +307,397 @@ export function BeastModel({ poseRef }: { poseRef?: React.MutableRefObject<Shift
               <boxGeometry args={[0.048, 0.01, 0.009]} />
             </mesh>
           </group>
+        </group>
+      </group>
+    </group>
+  );
+}
+
+/**
+ * 14.2m Female Titan rig: athletic crimson-striated écorché silhouette, swept blonde hair,
+ * cyan eyes, and glowing translucent crystal hardening shell on fists & nape during crystal_guard!
+ */
+export function FemaleModel({
+  armorBroken = false,
+  poseRef,
+}: {
+  armorBroken?: boolean;
+  poseRef?: React.MutableRefObject<ShifterPoseRefs>;
+}) {
+  const mats = useMemo(() => getTitanMaterials(), []);
+  const internalRefs = useRef<ShifterPoseRefs>({});
+  const refs = poseRef ?? internalRefs;
+
+  return (
+    <group>
+      {([-1, 1] as const).map((side) => (
+        <group
+          key={side}
+          ref={(el) => {
+            if (side === -1) refs.current.leftLeg = el;
+            else refs.current.rightLeg = el;
+          }}
+          position={[side * 0.088, 0.47, 0]}
+        >
+          <mesh position={[0, -0.11, 0]} material={mats.colossalMuscle} castShadow>
+            <capsuleGeometry args={[0.049, 0.15, 6, 10]} />
+          </mesh>
+          <mesh position={[0, -0.34, -0.006]} material={mats.femaleSkin} castShadow>
+            <capsuleGeometry args={[0.036, 0.17, 6, 10]} />
+          </mesh>
+          <mesh position={[0, -0.46, 0.034]} scale={[0.88, 0.4, 1.48]} material={mats.femaleSkin}>
+            <sphereGeometry args={[0.044, 8, 6]} />
+          </mesh>
+        </group>
+      ))}
+
+      <group ref={(el) => { refs.current.body = el; }} position={[0, 0.48, 0]}>
+        <mesh scale={[1.18, 0.78, 0.78]} material={mats.femaleSkin}>
+          <sphereGeometry args={[0.116, 10, 8]} />
+        </mesh>
+        <mesh position={[0, 0.11, 0.005]} scale={[0.92, 1.0, 0.72]} material={mats.colossalMuscle} castShadow>
+          <cylinderGeometry args={[0.112, 0.088, 0.18, 12]} />
+        </mesh>
+        <mesh position={[0, 0.24, 0.008]} scale={[1.28, 0.96, 0.74]} material={mats.colossalMuscle} castShadow>
+          <sphereGeometry args={[0.118, 12, 10]} />
+        </mesh>
+        {[-1, 1].map((side) => (
+          <mesh key={`fp-${side}`} position={[side * 0.056, 0.248, 0.064]} scale={[0.95, 0.78, 0.65]} material={mats.femaleSkin}>
+            <sphereGeometry args={[0.056, 8, 7]} />
+          </mesh>
+        ))}
+
+        {/* Crystalline nape guard shell (toggled visible during crystal_guard!) */}
+        <mesh
+          ref={(el) => { refs.current.crystalShell = el; }}
+          position={[0, 0.36, -0.068]}
+          scale={[1.05, 1.25, 0.55]}
+          material={mats.hardenedCrystal}
+          visible={false}
+        >
+          <octahedronGeometry args={[0.062, 1]} />
+        </mesh>
+        <mesh position={[0, 0.36, -0.055]} scale={[0.9, 1.0, 0.42]}>
+          <sphereGeometry args={[0.04, 7, 6]} />
+          <meshStandardMaterial
+            color={armorBroken ? '#9E2A20' : '#A9D6E8'}
+            emissive={armorBroken ? '#FF4A2E' : '#2C8EB8'}
+            emissiveIntensity={armorBroken ? 0.5 : 0.18}
+            roughness={0.35}
+          />
+        </mesh>
+
+        {([-1, 1] as const).map((side) => (
+          <group
+            key={`farm-${side}`}
+            ref={(el) => {
+              if (side === -1) refs.current.leftArm = el;
+              else refs.current.rightArm = el;
+            }}
+            position={[side * 0.165, 0.29, 0]}
+          >
+            <mesh scale={[1.0, 0.9, 0.85]} material={mats.femaleSkin}>
+              <sphereGeometry args={[0.046, 8, 7]} />
+            </mesh>
+            <mesh position={[side * 0.012, -0.12, 0.008]} material={mats.colossalMuscle} castShadow>
+              <capsuleGeometry args={[0.032, 0.15, 5, 8]} />
+            </mesh>
+            <mesh position={[side * 0.018, -0.32, 0.018]} material={mats.femaleSkin} castShadow>
+              <capsuleGeometry args={[0.026, 0.16, 5, 8]} />
+            </mesh>
+            {/* Hardened blue crystal knuckles */}
+            <mesh position={[side * 0.02, -0.43, 0.024]} scale={[1.0, 1.1, 1.05]} material={mats.hardenedCrystal}>
+              <octahedronGeometry args={[0.032, 0]} />
+            </mesh>
+          </group>
+        ))}
+
+        {/* Female Titan head: swept blonde hair, crimson cheek tissue, piercing cyan eyes */}
+        <group ref={(el) => { refs.current.head = el; }} position={[0, 0.44, 0.015]}>
+          <mesh scale={[0.88, 1.08, 0.94]} material={mats.femaleSkin} castShadow>
+            <sphereGeometry args={[0.068, 12, 10]} />
+          </mesh>
+          <mesh position={[0, 0.028, -0.008]} scale={[1.02, 0.92, 1.05]}>
+            <sphereGeometry args={[0.072, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.62]} />
+            <meshStandardMaterial color="#E6C97E" roughness={0.86} />
+          </mesh>
+          {[-0.045, -0.02, 0.02, 0.045].map((hx, hi) => (
+            <mesh key={`bh-${hi}`} position={[hx, -0.03, -0.048]} rotation={[0.25, 0, hx * 3]}>
+              <coneGeometry args={[0.02, 0.11, 5]} />
+              <meshStandardMaterial color="#DEC070" roughness={0.86} />
+            </mesh>
+          ))}
+          {[-1, 1].map((side) => (
+            <mesh key={`fe-${side}`} position={[side * 0.022, 0.008, 0.058]}>
+              <sphereGeometry args={[0.0068, 6, 6]} />
+              <meshBasicMaterial color="#6CE4FF" />
+            </mesh>
+          ))}
+          <group ref={(el) => { refs.current.jaw = el; }} position={[0, -0.022, 0.018]}>
+            <mesh position={[0, -0.02, 0.032]} scale={[0.8, 0.46, 0.88]} material={mats.femaleSkin}>
+              <sphereGeometry args={[0.038, 7, 6]} />
+            </mesh>
+          </group>
+        </group>
+      </group>
+    </group>
+  );
+}
+
+/**
+ * 5.6m Jaw Titan rig: ferocious crouched predator with armored bone skull mask,
+ * oversized jagged razor jaw, clawed forearms & wild sandy mane.
+ */
+export function JawModel({ poseRef }: { poseRef?: React.MutableRefObject<ShifterPoseRefs> }) {
+  const mats = useMemo(() => getTitanMaterials(), []);
+  const internalRefs = useRef<ShifterPoseRefs>({});
+  const refs = poseRef ?? internalRefs;
+
+  return (
+    <group>
+      {([-1, 1] as const).map((side) => (
+        <group
+          key={side}
+          ref={(el) => {
+            if (side === -1) refs.current.leftLeg = el;
+            else refs.current.rightLeg = el;
+          }}
+          position={[side * 0.125, 0.36, -0.06]}
+        >
+          <mesh position={[0, -0.15, 0]} material={mats.colossalMuscleDark} castShadow>
+            <capsuleGeometry args={[0.055, 0.22, 5, 8]} />
+          </mesh>
+          <mesh position={[0, -0.32, 0.04]} scale={[1.0, 0.45, 1.55]} material={mats.jawBone}>
+            <sphereGeometry args={[0.052, 7, 6]} />
+          </mesh>
+        </group>
+      ))}
+
+      <group ref={(el) => { refs.current.body = el; }} position={[0, 0.4, 0]}>
+        <mesh position={[0, 0.08, 0]} rotation={[0.55, 0, 0]} scale={[1.25, 1.15, 0.88]} material={mats.colossalMuscle} castShadow>
+          <capsuleGeometry args={[0.115, 0.24, 6, 10]} />
+        </mesh>
+        {/* Oversized clawed forearms for aerial lunging */}
+        {([-1, 1] as const).map((side) => (
+          <group
+            key={`jarm-${side}`}
+            ref={(el) => {
+              if (side === -1) refs.current.leftArm = el;
+              else refs.current.rightArm = el;
+            }}
+            position={[side * 0.185, 0.16, 0.12]}
+          >
+            <mesh position={[side * 0.015, -0.18, 0.02]} material={mats.colossalMuscle} castShadow>
+              <capsuleGeometry args={[0.038, 0.28, 5, 8]} />
+            </mesh>
+            <mesh position={[side * 0.02, -0.36, 0.06]} scale={[1.15, 0.9, 1.45]} material={mats.jawBone}>
+              <coneGeometry args={[0.042, 0.14, 5]} />
+            </mesh>
+          </group>
+        ))}
+
+        {/* Armored white skull face-mask + ferocious hinged razor jaw */}
+        <group ref={(el) => { refs.current.head = el; }} position={[0, 0.28, 0.22]}>
+          <mesh scale={[1.08, 0.95, 1.15]} material={mats.jawBone} castShadow>
+            <sphereGeometry args={[0.092, 10, 8]} />
+          </mesh>
+          <mesh position={[0, 0.035, -0.06]} scale={[1.35, 1.15, 1.25]}>
+            <sphereGeometry args={[0.09, 9, 7]} />
+            <meshStandardMaterial color="#C8AC78" roughness={0.94} />
+          </mesh>
+          {[-1, 1].map((side) => (
+            <mesh key={`je-${side}`} position={[side * 0.035, 0.018, 0.088]}>
+              <sphereGeometry args={[0.009, 6, 6]} />
+              <meshBasicMaterial color="#FFB84A" />
+            </mesh>
+          ))}
+          <group ref={(el) => { refs.current.jaw = el; }} position={[0, -0.035, 0.03]}>
+            <mesh position={[0, -0.03, 0.055]} scale={[1.05, 0.56, 1.25]} material={mats.jawBone}>
+              <boxGeometry args={[0.125, 0.065, 0.095]} />
+            </mesh>
+          </group>
+        </group>
+      </group>
+    </group>
+  );
+}
+
+/**
+ * 4.6m Cart Titan rig: low-slung rapid quadruped runner with elongated snout,
+ * stringy dark hair, wide eerie eyes & iron tactical saddle-pack rack.
+ */
+export function CartModel({ poseRef }: { poseRef?: React.MutableRefObject<ShifterPoseRefs> }) {
+  const mats = useMemo(() => getTitanMaterials(), []);
+  const internalRefs = useRef<ShifterPoseRefs>({});
+  const refs = poseRef ?? internalRefs;
+
+  return (
+    <group>
+      {([-1, 1] as const).map((side) => (
+        <group
+          key={side}
+          ref={(el) => {
+            if (side === -1) refs.current.leftLeg = el;
+            else refs.current.rightLeg = el;
+          }}
+          position={[side * 0.14, 0.34, -0.22]}
+        >
+          <mesh position={[0, -0.17, 0]} material={mats.cartSkin} castShadow>
+            <capsuleGeometry args={[0.048, 0.24, 5, 8]} />
+          </mesh>
+        </group>
+      ))}
+      <group ref={(el) => { refs.current.body = el; }} position={[0, 0.38, 0]}>
+        <mesh rotation={[Math.PI / 2, 0, 0]} scale={[1.18, 1.0, 0.78]} material={mats.cartSkin} castShadow>
+          <capsuleGeometry args={[0.125, 0.42, 6, 10]} />
+        </mesh>
+        {/* Tactical iron saddle-pack armor harness across the back */}
+        <mesh position={[0, 0.14, -0.04]} material={mats.cartHarness} castShadow>
+          <boxGeometry args={[0.3, 0.12, 0.36]} />
+        </mesh>
+        {([-1, 1] as const).map((side) => (
+          <group
+            key={`carm-${side}`}
+            ref={(el) => {
+              if (side === -1) refs.current.leftArm = el;
+              else refs.current.rightArm = el;
+            }}
+            position={[side * 0.14, -0.04, 0.22]}
+          >
+            <mesh position={[0, -0.17, 0]} material={mats.cartSkin} castShadow>
+              <capsuleGeometry args={[0.046, 0.24, 5, 8]} />
+            </mesh>
+          </group>
+        ))}
+        {/* Elongated Cart Titan head with wide eerie stare & dark draped hair */}
+        <group ref={(el) => { refs.current.head = el; }} position={[0, 0.08, 0.36]}>
+          <mesh scale={[0.92, 0.85, 1.48]} material={mats.cartSkin} castShadow>
+            <sphereGeometry args={[0.092, 10, 8]} />
+          </mesh>
+          <mesh position={[0, 0.035, -0.04]} scale={[1.12, 0.92, 1.15]}>
+            <sphereGeometry args={[0.088, 9, 7, 0, Math.PI * 2, 0, Math.PI * 0.65]} />
+            <meshStandardMaterial color="#1E1A18" roughness={0.94} />
+          </mesh>
+          {[-1, 1].map((side) => (
+            <mesh key={`ce-${side}`} position={[side * 0.038, 0.022, 0.095]}>
+              <sphereGeometry args={[0.011, 6, 6]} />
+              <meshBasicMaterial color="#121010" />
+            </mesh>
+          ))}
+        </group>
+      </group>
+    </group>
+  );
+}
+
+/**
+ * 15.2m War Hammer Titan rig: sleek ivory porcelain body laced with pale slate-blue
+ * muscle striations, perforated eye-visor mask & gleaming crystal war-hammer!
+ */
+export function WarhammerModel({
+  armorBroken = false,
+  poseRef,
+}: {
+  armorBroken?: boolean;
+  poseRef?: React.MutableRefObject<ShifterPoseRefs>;
+}) {
+  const mats = useMemo(() => getTitanMaterials(), []);
+  const internalRefs = useRef<ShifterPoseRefs>({});
+  const refs = poseRef ?? internalRefs;
+
+  return (
+    <group>
+      {([-1, 1] as const).map((side) => (
+        <group
+          key={side}
+          ref={(el) => {
+            if (side === -1) refs.current.leftLeg = el;
+            else refs.current.rightLeg = el;
+          }}
+          position={[side * 0.095, 0.46, 0]}
+        >
+          <mesh position={[0, -0.11, 0]} material={mats.warhammerWhite} castShadow>
+            <capsuleGeometry args={[0.052, 0.14, 6, 10]} />
+          </mesh>
+          <mesh position={[0, -0.34, 0]} material={mats.warhammerWhite} castShadow>
+            <capsuleGeometry args={[0.042, 0.16, 6, 10]} />
+          </mesh>
+          <mesh position={[0, -0.455, 0.035]} scale={[0.92, 0.42, 1.48]} material={mats.warhammerLattice}>
+            <sphereGeometry args={[0.046, 8, 6]} />
+          </mesh>
+        </group>
+      ))}
+
+      <group ref={(el) => { refs.current.body = el; }} position={[0, 0.48, 0]}>
+        <mesh scale={[1.22, 0.78, 0.76]} material={mats.warhammerLattice}>
+          <sphereGeometry args={[0.118, 10, 8]} />
+        </mesh>
+        <mesh position={[0, 0.18, 0]} scale={[1.34, 1.0, 0.74]} material={mats.warhammerWhite} castShadow>
+          <cylinderGeometry args={[0.142, 0.102, 0.34, 12]} />
+        </mesh>
+        {/* Lattice chest seams */}
+        <mesh position={[0, 0.22, 0.078]} material={mats.warhammerLattice}>
+          <boxGeometry args={[0.025, 0.26, 0.02]} />
+        </mesh>
+        <mesh
+          ref={(el) => { refs.current.crystalShell = el; }}
+          position={[0, 0.36, -0.068]}
+          scale={[1.1, 1.25, 0.55]}
+          material={mats.hardenedCrystal}
+          visible={!armorBroken}
+        >
+          <octahedronGeometry args={[0.058, 1]} />
+        </mesh>
+
+        {([-1, 1] as const).map((side) => (
+          <group
+            key={`warm-${side}`}
+            ref={(el) => {
+              if (side === -1) refs.current.leftArm = el;
+              else refs.current.rightArm = el;
+            }}
+            position={[side * 0.185, 0.295, 0]}
+          >
+            <mesh scale={[1.05, 0.94, 0.92]} material={mats.warhammerWhite}>
+              <sphereGeometry args={[0.055, 9, 8]} />
+            </mesh>
+            <mesh position={[side * 0.014, -0.14, 0.008]} material={mats.warhammerWhite} castShadow>
+              <capsuleGeometry args={[0.036, 0.18, 5, 8]} />
+            </mesh>
+            <mesh position={[side * 0.02, -0.34, 0.018]} material={mats.warhammerLattice} castShadow>
+              <capsuleGeometry args={[0.03, 0.18, 5, 8]} />
+            </mesh>
+            {/* Iconic Hardened Crystal War-Hammer gripped in right hand! */}
+            {side === 1 && (
+              <group position={[0.022, -0.44, 0.14]} rotation={[1.25, 0, 0]}>
+                <mesh position={[0, 0.3, 0]} material={mats.hardenedCrystal} castShadow>
+                  <cylinderGeometry args={[0.018, 0.022, 0.78, 6]} />
+                </mesh>
+                <mesh position={[0, 0.66, 0]} rotation={[0, 0, Math.PI / 2]} material={mats.hardenedCrystal} castShadow>
+                  <boxGeometry args={[0.14, 0.34, 0.14]} />
+                </mesh>
+              </group>
+            )}
+          </group>
+        ))}
+
+        {/* Iconic Perforated Porcelain Visor Mask & Crest */}
+        <group ref={(el) => { refs.current.head = el; }} position={[0, 0.44, 0.014]}>
+          <mesh scale={[0.92, 1.12, 0.98]} material={mats.warhammerWhite} castShadow>
+            <sphereGeometry args={[0.072, 12, 10]} />
+          </mesh>
+          <mesh position={[0, 0.01, 0.056]} scale={[1.1, 0.85, 0.42]} material={mats.warhammerLattice}>
+            <boxGeometry args={[0.092, 0.088, 0.03]} />
+          </mesh>
+          <mesh position={[0, 0.08, -0.01]} rotation={[-0.35, 0, 0]} material={mats.hardenedCrystal}>
+            <coneGeometry args={[0.022, 0.085, 5]} />
+          </mesh>
+          {[-1, 1].map((side) => (
+            <mesh key={`we-${side}`} position={[side * 0.022, 0.012, 0.074]}>
+              <sphereGeometry args={[0.006, 6, 6]} />
+              <meshBasicMaterial color="#9CE8FF" />
+            </mesh>
+          ))}
         </group>
       </group>
     </group>

@@ -285,10 +285,14 @@ export function TacticalProjectiles() {
             const falloff = Math.max(0.55, 1 - (dist / Math.max(effectiveR, 1)) * 0.45);
             const rawMax = p.kind === 'cannon' ? 1850 : Math.round(1650 * loadoutSpec.spearDamageMult);
             const baseDmg = Math.round(rawMax * falloff);
-            if (t.kind === 'armored' && !t.armorBroken) {
+            if ((t.kind === 'armored' || t.kind === 'warhammer' || t.kind === 'female') && !t.armorBroken) {
               if (p.kind === 'spear' || baseDmg >= 1450) {
                 t.armorBroken = true;
-                spawnDamagePopup(t.torsoWorld, 'ARMOR SHATTERED!', '#FFE08A');
+                spawnDamagePopup(
+                  t.torsoWorld,
+                  t.kind === 'armored' ? 'ARMOR SHATTERED!' : 'CRYSTAL SHATTERED!',
+                  t.kind === 'armored' ? '#FFE08A' : '#B8ECFF',
+                );
               }
             }
             t.hp = Math.max(0, t.hp - baseDmg);

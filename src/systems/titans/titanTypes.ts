@@ -1,6 +1,17 @@
 import * as THREE from 'three';
 
-export type TitanClass = 'small' | 'standard' | 'abnormal' | 'crawler' | 'armored' | 'beast' | 'colossal';
+export type TitanClass =
+  | 'small'
+  | 'standard'
+  | 'abnormal'
+  | 'crawler'
+  | 'armored'
+  | 'beast'
+  | 'female'
+  | 'jaw'
+  | 'cart'
+  | 'warhammer'
+  | 'colossal';
 
 export type TitanAIState =
   | 'wander'
@@ -10,6 +21,8 @@ export type TitanAIState =
   | 'attack'
   | 'bull_rush'
   | 'boulder_throw'
+  | 'crystal_guard'
+  | 'crystal_spikes'
   | 'blinded'
   | 'crippled'
   | 'staggered'
@@ -125,6 +138,66 @@ export const TITAN_SPECS: Record<TitanClass, TitanClassSpec> = {
     maxHp: 2400,
     skinPalette: ['#4E3929'],
     musclePalette: ['#3A281D'],
+  },
+  female: {
+    heightMin: 14.2,
+    heightMax: 14.2,
+    walkSpeed: 7.4,
+    chaseSpeed: 19.5,
+    sprintSpeed: 28.0,
+    turnSpeed: 5.0,
+    detectRange: 215,
+    attackReachFactor: 0.68,
+    damage: 34,
+    scoreValue: 2000,
+    maxHp: 2050,
+    skinPalette: ['#DFBFA8'],
+    musclePalette: ['#963830'],
+  },
+  jaw: {
+    heightMin: 5.6,
+    heightMax: 5.6,
+    walkSpeed: 11.2,
+    chaseSpeed: 24.5,
+    sprintSpeed: 33.5,
+    turnSpeed: 6.4,
+    detectRange: 205,
+    attackReachFactor: 0.85,
+    damage: 28,
+    scoreValue: 1650,
+    maxHp: 1150,
+    skinPalette: ['#C9B096'],
+    musclePalette: ['#875C4A'],
+  },
+  cart: {
+    heightMin: 4.6,
+    heightMax: 4.6,
+    walkSpeed: 10.4,
+    chaseSpeed: 21.5,
+    sprintSpeed: 26.5,
+    turnSpeed: 5.8,
+    detectRange: 220,
+    attackReachFactor: 0.82,
+    damage: 22,
+    scoreValue: 1500,
+    maxHp: 1380,
+    skinPalette: ['#C8A890'],
+    musclePalette: ['#846453'],
+  },
+  warhammer: {
+    heightMin: 15.2,
+    heightMax: 15.2,
+    walkSpeed: 5.8,
+    chaseSpeed: 12.6,
+    sprintSpeed: 17.5,
+    turnSpeed: 3.1,
+    detectRange: 255,
+    attackReachFactor: 0.78,
+    damage: 38,
+    scoreValue: 2500,
+    maxHp: 2350,
+    skinPalette: ['#ECEAE6'],
+    musclePalette: ['#8FA3B0'],
   },
   colossal: {
     heightMin: 68,

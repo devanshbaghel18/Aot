@@ -25,21 +25,21 @@ export function updateTitanHitboxes(t: LiveTitan): void {
   const sinY = Math.sin(t.yaw);
   const cosY = Math.cos(t.yaw);
 
-  if (t.kind === 'crawler') {
-    // Low quadruped silhouette
-    t.torsoWorld.set(t.position.x, t.position.y + t.height * 0.28, t.position.z);
+  if (t.kind === 'crawler' || t.kind === 'jaw' || t.kind === 'cart') {
+    // Low quadruped silhouette (Jaw & Cart Titans)
+    t.torsoWorld.set(t.position.x, t.position.y + t.height * 0.34, t.position.z);
     t.napeWorld.set(
       t.position.x + sinY * t.height * 0.16,
-      t.position.y + t.height * 0.4,
+      t.position.y + t.height * 0.46,
       t.position.z + cosY * t.height * 0.16,
     );
     t.eyesWorld.set(
       t.position.x + sinY * t.height * 0.42,
-      t.position.y + t.height * 0.34,
+      t.position.y + t.height * 0.38,
       t.position.z + cosY * t.height * 0.42,
     );
     t.anklesWorld.set(t.position.x, t.position.y + 0.9, t.position.z);
-    t.napeRadius = Math.max(1.45, t.height * 0.15);
+    t.napeRadius = Math.max(1.5, t.height * 0.18);
     return;
   }
 
@@ -127,6 +127,7 @@ export interface TitanAIStepContext {
   onPlayerHit: (damage: number, knockDirX: number, knockDirZ: number, knockUp: number, titan?: LiveTitan) => void;
   onSteamBlast?: (origin: { x: number; y: number; z: number }, radius: number, damage: number) => void;
   onBoulderThrow?: (origin: { x: number; y: number; z: number }, target: { x: number; y: number; z: number }) => void;
+  onCrystalSpikes?: (origin: { x: number; y: number; z: number }, target: { x: number; y: number; z: number }) => void;
 }
 
 export function stepTitanAI(t: LiveTitan, ctx: TitanAIStepContext): void {
@@ -406,6 +407,40 @@ export function stepTitanAI(t: LiveTitan, ctx: TitanAIStepContext): void {
       }
       break;
     }
+    case 'crystal_guard': {
+      // Female Titan shields her nape with gleaming crystal hardening!
+      const targetAngle = Math.atan2(dx, dz);
+      t.yaw = lerpYaw(t.yaw, targetAngle, spec.turnSpeed * 0.9 * dt);
+      t.velocity.x *= Math.max(0, 1 - dt * 8);
+      t.velocity.z *= Math.max(0, 1 - dt * 8);
+      if (t.stateTimer >= 2.6) {
+        t.state = canSeePlayer ? 'chase' : 'wander';
+        t.stateTimer = 0;
+        t.specialCooldown = 6.5;
+      }
+      break;
+    }
+    case 'crystal_spikes': {
+      // War Hammer Titan drives her hammer down & erupts pale-cyan crystal spires!
+      const targetAngle = Math.atan2(dx, dz);
+      t.yaw = lerpYaw(t.yaw, targetAngle, spec.turnSpeed * 1.1 * dt);
+      t.velocity.x *= Math.max(0, 1 - dt * 7);
+      t.velocity.z *= Math.max(0, 1 - dt * 7);
+      if (!t.hitAppliedThisSwing && t.stateTimer >= 0.58) {
+        t.hitAppliedThisSwing = true;
+        soundEngine.playTitanStep(1.0, 2.0, t.position);
+        soundEngine.playTitanRoar(0.7, t.torsoWorld);
+        if (ctx.onCrystalSpikes) {
+          ctx.onCrystalSpikes({ x: t.position.x, y: 0, z: t.position.z }, playerPos);
+        }
+      }
+      if (t.stateTimer >= 1.25) {
+        t.state = 'chase';
+        t.stateTimer = 0;
+        t.specialCooldown = 5.6;
+      }
+      break;
+    }
     case 'chase': {
       if (!playerAlive || passiveMode || horizDist > spec.detectRange * 1.45) {
         t.state = 'wander';
@@ -424,6 +459,22 @@ export function stepTitanAI(t: LiveTitan, ctx: TitanAIStepContext): void {
         break;
       }
 
+      // Female Titan crystal nape hardening guard when crowded!
+      if (t.kind === 'female' && !t.armorBroken && t.specialCooldown <= 0 && horizDist < 22 && t.hp < t.maxHp * 0.92) {
+        t.state = 'crystal_guard';
+        t.stateTimer = 0;
+        soundEngine.playAnchorImpact();
+        break;
+      }
+
+      // War Hammer Titan crystal spire eruption!
+      if (t.kind === 'warhammer' && t.specialCooldown <= 0 && horizDist > 16 && horizDist < 130) {
+        t.state = 'crystal_spikes';
+        t.stateTimer = 0;
+        t.hitAppliedThisSwing = false;
+        break;
+      }
+
       // Beast Titan ranged boulder barrage trigger!
       if (t.kind === 'beast' && t.specialCooldown <= 0 && horizDist > 28 && horizDist < 240) {
         t.state = 'boulder_throw';
@@ -434,6 +485,12 @@ export function stepTitanAI(t: LiveTitan, ctx: TitanAIStepContext): void {
 
       let steerX = dx;
       let steerZ = dz;
+      // Cart Titan agile flanking weave!
+      if (t.kind === 'cart' && horizDist > 14 && horizDist < 85) {
+        const weave = Math.sin(t.stridePhase * 0.35 + t.id) * 0.85;
+        steerX += (-dz / Math.max(horizDist, 1)) * horizDist * weave * 0.5;
+        steerZ += (dx / Math.max(horizDist, 1)) * horizDist * weave * 0.5;
+      }
       const titanOutside = t.position.z > WORLD_CONFIG.wallRadius + 8;
       const playerInside = Math.hypot(playerPos.x, playerPos.z) < WORLD_CONFIG.wallRadius - 8;
       if (titanOutside && playerInside && Math.abs(t.position.x) > 14) {
@@ -445,7 +502,7 @@ export function stepTitanAI(t: LiveTitan, ctx: TitanAIStepContext): void {
       t.yaw = lerpYaw(t.yaw, desiredYaw, spec.turnSpeed * dt);
 
       let speed = spec.chaseSpeed;
-      if (t.kind === 'abnormal' || t.kind === 'crawler') {
+      if (t.kind === 'abnormal' || t.kind === 'crawler' || t.kind === 'jaw' || t.kind === 'female') {
         t.sprintBurstTimer = Math.max(0, t.sprintBurstTimer - dt);
         if (t.sprintBurstTimer <= 0 && horizDist > 16 && horizDist < 90 && Math.random() < dt * 0.7) {
           t.sprintBurstTimer = 2.0;
@@ -455,13 +512,13 @@ export function stepTitanAI(t: LiveTitan, ctx: TitanAIStepContext): void {
         if (
           t.leapCooldown <= 0 &&
           t.position.y === 0 &&
-          horizDist > 14 &&
-          horizDist < 42 &&
-          playerPos.y > 4 &&
-          Math.random() < dt * 0.8
+          horizDist > 12 &&
+          horizDist < 48 &&
+          playerPos.y > (t.kind === 'jaw' ? 2.5 : 4) &&
+          Math.random() < dt * (t.kind === 'jaw' ? 1.8 : 0.8)
         ) {
-          t.velocity.y = t.kind === 'crawler' ? 16.5 : 14.5;
-          t.leapCooldown = 5.5;
+          t.velocity.y = t.kind === 'jaw' ? 19.5 : t.kind === 'crawler' ? 16.5 : 14.5;
+          t.leapCooldown = t.kind === 'jaw' ? 2.8 : 5.5;
         }
       }
 

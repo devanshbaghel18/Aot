@@ -3,7 +3,15 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { LiveTitan } from '../../systems/titans/titanTypes';
 import { ColossalModel, type ColossalPoseRefs } from './ColossalModel';
-import { ArmoredModel, BeastModel, type ShifterPoseRefs } from './ShifterModels';
+import {
+  ArmoredModel,
+  BeastModel,
+  CartModel,
+  FemaleModel,
+  JawModel,
+  WarhammerModel,
+  type ShifterPoseRefs,
+} from './ShifterModels';
 import { getPooledPureMaterial, getTitanMaterials } from './TitanMaterials';
 import { ContactShadow } from '../character/ContactShadow';
 
@@ -104,15 +112,33 @@ export function TitanEntity({ titan }: { titan: LiveTitan }) {
       return;
     }
 
-    // ── Live Armored & Beast Shifter Animation (legs, arms, rush lean, throw windup!) ──
-    if (titan.kind === 'armored' || titan.kind === 'beast') {
+    // ── Live Armored, Beast, Female, Jaw, Cart & War Hammer Shifter Animation ──
+    if (
+      titan.kind === 'armored' ||
+      titan.kind === 'beast' ||
+      titan.kind === 'female' ||
+      titan.kind === 'jaw' ||
+      titan.kind === 'cart' ||
+      titan.kind === 'warhammer'
+    ) {
       const p = titan.deathProgress;
       const s = titan.state === 'dying' ? titan.height * Math.max(0.18, 1 - p * 0.6) : titan.height;
       root.scale.setScalar(s);
       const pr = shifterPoseRef.current;
+      const isQuad = titan.kind === 'jaw' || titan.kind === 'cart';
       const isRushing = titan.state === 'bull_rush';
       const isMoving = titan.state === 'wander' || titan.state === 'chase' || isRushing;
-      const swingAmt = isMoving ? Math.sin(titan.stridePhase) * (isRushing ? 0.85 : 0.56) : 0;
+      const swingAmt = isMoving
+        ? Math.sin(titan.stridePhase) * (isRushing ? 0.85 : isQuad ? 0.78 : 0.56)
+        : 0;
+
+      if (pr.crystalShell) {
+        if (titan.kind === 'female') {
+          pr.crystalShell.visible = titan.state === 'crystal_guard' && !titan.armorBroken;
+        } else if (titan.kind === 'warhammer') {
+          pr.crystalShell.visible = !titan.armorBroken;
+        }
+      }
 
       if (pr.leftLeg && pr.rightLeg) {
         if (titan.state === 'crippled') {
@@ -124,9 +150,11 @@ export function TitanEntity({ titan }: { titan: LiveTitan }) {
         }
       }
       if (pr.body) {
-        let lean = titan.kind === 'beast' ? 0.16 : 0.05;
+        let lean = titan.kind === 'beast' ? 0.16 : isQuad ? 0.12 : 0.05;
         if (isRushing) lean = 0.52;
-        else if (titan.state === 'chase') lean = titan.kind === 'armored' ? 0.22 : 0.24;
+        else if (titan.state === 'crystal_guard') lean = 0.22;
+        else if (titan.state === 'crystal_spikes') lean = titan.stateTimer < 0.55 ? -0.28 : 0.45;
+        else if (titan.state === 'chase') lean = isQuad ? 0.26 : titan.kind === 'female' ? 0.28 : titan.kind === 'armored' ? 0.22 : 0.24;
         else if (titan.state === 'windup') lean = -0.18;
         else if (titan.state === 'attack') lean = 0.28;
         else if (titan.state === 'boulder_throw') lean = titan.stateTimer < 0.7 ? -0.3 : 0.34;
@@ -141,8 +169,24 @@ export function TitanEntity({ titan }: { titan: LiveTitan }) {
           pr.rightArm.rotation.x = -2.35;
           pr.leftArm.rotation.z = -0.35;
           pr.rightArm.rotation.z = 0.35;
+        } else if (titan.state === 'crystal_guard') {
+          // Crossed protective guard shielding the hardened crystal nape!
+          pr.leftArm.rotation.x = -2.0;
+          pr.rightArm.rotation.x = -2.0;
+          pr.leftArm.rotation.z = -0.55;
+          pr.rightArm.rotation.z = 0.55;
+        } else if (titan.state === 'crystal_spikes') {
+          // Overhead War Hammer slam driving crystal spires out of the ground!
+          if (titan.stateTimer < 0.55) {
+            pr.rightArm.rotation.x = -2.65;
+            pr.rightArm.rotation.z = -0.2;
+            pr.leftArm.rotation.x = -1.6;
+          } else {
+            pr.rightArm.rotation.x = -0.35;
+            pr.rightArm.rotation.z = 0.12;
+            pr.leftArm.rotation.x = -0.2;
+          }
         } else if (isRushing) {
-          // Armored football shoulder-tackle charge!
           pr.leftArm.rotation.x = -0.65;
           pr.rightArm.rotation.x = -0.65;
           pr.leftArm.rotation.z = 0.45;
@@ -165,10 +209,10 @@ export function TitanEntity({ titan }: { titan: LiveTitan }) {
           pr.rightArm.rotation.x = -0.35 + titan.stateTimer * 2.5;
           pr.leftArm.rotation.x = -0.4 + titan.stateTimer * 1.4;
         } else {
-          pr.leftArm.rotation.x = -swingAmt * 0.68;
-          pr.rightArm.rotation.x = swingAmt * 0.68;
-          pr.leftArm.rotation.z = 0.1;
-          pr.rightArm.rotation.z = -0.1;
+          pr.leftArm.rotation.x = -swingAmt * (isQuad ? 0.95 : 0.68);
+          pr.rightArm.rotation.x = swingAmt * (isQuad ? 0.95 : 0.68);
+          pr.leftArm.rotation.z = isQuad ? 0.04 : 0.1;
+          pr.rightArm.rotation.z = isQuad ? -0.04 : -0.1;
         }
       }
       if (pr.head) {
@@ -176,7 +220,11 @@ export function TitanEntity({ titan }: { titan: LiveTitan }) {
       }
       if (pr.jaw) {
         const open =
-          titan.state === 'boulder_throw' || titan.state === 'windup' || titan.state === 'attack' || titan.state === 'alert'
+          titan.state === 'boulder_throw' ||
+          titan.state === 'crystal_spikes' ||
+          titan.state === 'windup' ||
+          titan.state === 'attack' ||
+          titan.state === 'alert'
             ? 0.56
             : 0.08;
         pr.jaw.rotation.x = THREE.MathUtils.lerp(pr.jaw.rotation.x, open, 0.22);
@@ -324,6 +372,42 @@ export function TitanEntity({ titan }: { titan: LiveTitan }) {
       <group ref={rootRef} scale={titan.height} name={`titan-beast-${titan.id}`}>
         <ContactShadow radius={0.36} y={0.008} opacity={0.6} />
         <BeastModel poseRef={shifterPoseRef} />
+      </group>
+    );
+  }
+
+  if (titan.kind === 'female') {
+    return (
+      <group ref={rootRef} scale={titan.height} name={`titan-female-${titan.id}`}>
+        <ContactShadow radius={0.32} y={0.008} opacity={0.58} />
+        <FemaleModel armorBroken={Boolean(titan.armorBroken)} poseRef={shifterPoseRef} />
+      </group>
+    );
+  }
+
+  if (titan.kind === 'jaw') {
+    return (
+      <group ref={rootRef} scale={titan.height} name={`titan-jaw-${titan.id}`}>
+        <ContactShadow radius={0.42} y={0.008} opacity={0.56} />
+        <JawModel poseRef={shifterPoseRef} />
+      </group>
+    );
+  }
+
+  if (titan.kind === 'cart') {
+    return (
+      <group ref={rootRef} scale={titan.height} name={`titan-cart-${titan.id}`}>
+        <ContactShadow radius={0.44} y={0.008} opacity={0.54} />
+        <CartModel poseRef={shifterPoseRef} />
+      </group>
+    );
+  }
+
+  if (titan.kind === 'warhammer') {
+    return (
+      <group ref={rootRef} scale={titan.height} name={`titan-warhammer-${titan.id}`}>
+        <ContactShadow radius={0.34} y={0.008} opacity={0.6} />
+        <WarhammerModel armorBroken={Boolean(titan.armorBroken)} poseRef={shifterPoseRef} />
       </group>
     );
   }

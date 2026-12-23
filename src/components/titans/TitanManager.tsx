@@ -22,7 +22,14 @@ let nextTitanId = 1;
 
 function createTitan(kind: TitanClass, x: number, z: number, hpMult = 1, forcedId?: number): LiveTitan {
   const spec = TITAN_SPECS[kind];
-  const fixedSize = kind === 'colossal' || kind === 'armored' || kind === 'beast';
+  const fixedSize =
+    kind === 'colossal' ||
+    kind === 'armored' ||
+    kind === 'beast' ||
+    kind === 'female' ||
+    kind === 'jaw' ||
+    kind === 'cart' ||
+    kind === 'warhammer';
   const height = fixedSize
     ? spec.heightMin
     : spec.heightMin + Math.random() * (spec.heightMax - spec.heightMin);
@@ -32,7 +39,18 @@ function createTitan(kind: TitanClass, x: number, z: number, hpMult = 1, forcedI
     id: forcedId ?? nextTitanId++,
     kind,
     height,
-    radius: kind === 'colossal' ? 14 : kind === 'beast' ? 3.8 : kind === 'armored' ? 3.2 : Math.max(1.4, height * 0.145),
+    radius:
+      kind === 'colossal'
+        ? 14
+        : kind === 'beast'
+          ? 3.8
+          : kind === 'armored' || kind === 'warhammer'
+            ? 3.2
+            : kind === 'female'
+              ? 2.8
+              : kind === 'jaw' || kind === 'cart'
+                ? 2.2
+                : Math.max(1.4, height * 0.145),
     hp: scaledMaxHp,
     maxHp: scaledMaxHp,
     skin: spec.skinPalette[idx],
@@ -83,8 +101,20 @@ function buildWave(waveNum: number, mode: string, allAbnormals = false, maxCap =
   if (mode === 'colossal') {
     list.push(createTitan('colossal', 0, 295, hpMult));
     list.push(createTitan('armored', -52, 235, hpMult));
-    list.push(createTitan('abnormal', 48, 225, hpMult));
-    list.push(createTitan('crawler', -18, 160, hpMult));
+    list.push(createTitan('warhammer', 54, 215, hpMult));
+    list.push(createTitan('jaw', -18, 150, hpMult));
+    return list;
+  }
+
+  if (mode === 'freeroam') {
+    // Showcase the Nine Titans around the plaza & canal so every shifter can be admired & sparred anytime!
+    list.push(createTitan('female', -44, 65, hpMult));
+    list.push(createTitan('warhammer', 46, 72, hpMult));
+    list.push(createTitan('jaw', -18, 118, hpMult));
+    list.push(createTitan('cart', 22, 128, hpMult));
+    list.push(createTitan('armored', -38, 195, hpMult));
+    list.push(createTitan('beast', 42, 205, hpMult));
+    list.push(createTitan('standard', 0, 165, hpMult));
     return list;
   }
 
@@ -115,10 +145,19 @@ function buildWave(waveNum: number, mode: string, allAbnormals = false, maxCap =
   }
 
   if (mode === 'hunt') {
-    if (waveNum === 2) list.push(createTitan('armored', 0, 265, hpMult));
-    if (waveNum >= 3) {
+    if (waveNum === 2) {
+      list.push(createTitan('armored', 0, 265, hpMult));
+      list.push(createTitan('jaw', 32, 165, hpMult));
+    }
+    if (waveNum === 3) {
+      list.push(createTitan('female', -34, 180, hpMult));
+      list.push(createTitan('cart', 38, 150, hpMult));
+      list.push(createTitan('beast', -24, 345, hpMult));
+    }
+    if (waveNum >= 4) {
       list.push(createTitan('colossal', 0, 315, hpMult));
-      list.push(createTitan('beast', -24, 415, hpMult));
+      list.push(createTitan('warhammer', 42, 220, hpMult));
+      list.push(createTitan('female', -42, 210, hpMult));
     }
   }
 
@@ -136,6 +175,10 @@ export function TitanManager() {
   const setBossHud = useGameStore((s) => s.setBossHud);
 
   const [renderList, setRenderList] = useState<LiveTitan[]>([]);
+  const spikeRefs = useRef<Array<THREE.Mesh | null>>([]);
+  const spikesStateRef = useRef<Array<{ active: boolean; x: number; z: number; age: number; hit: boolean }>>(
+    Array.from({ length: 6 }, () => ({ active: false, x: 0, z: 0, age: 0, hit: false })),
+  );
   const waveRef = useRef(1);
   const waveClearDelay = useRef(0);
   const lastAliveReport = useRef(-1);
@@ -372,9 +415,32 @@ export function TitanManager() {
             });
           }
         },
+        onCrystalSpikes: (origin, target) => {
+          const dx = target.x - origin.x;
+          const dz = target.z - origin.z;
+          const len = Math.max(1, Math.hypot(dx, dz));
+          const nx = dx / len;
+          const nz = dz / len;
+          for (let s = 0; s < 3; s++) {
+            const slot = spikesStateRef.current.find((sp) => !sp.active) ?? spikesStateRef.current[s];
+            const dist = Math.min(len + 6, 12 + s * 14);
+            slot.active = true;
+            slot.x = origin.x + nx * dist;
+            slot.z = origin.z + nz * dist;
+            slot.age = -s * 0.14;
+            slot.hit = false;
+          }
+        },
       });
 
-      if ((t.kind === 'colossal' || t.kind === 'armored' || t.kind === 'beast') && t.state !== 'dead') {
+      if (
+        (t.kind === 'colossal' ||
+          t.kind === 'armored' ||
+          t.kind === 'beast' ||
+          t.kind === 'female' ||
+          t.kind === 'warhammer') &&
+        t.state !== 'dead'
+      ) {
         if (!boss || t.kind === 'colossal') boss = t;
         if (t.kind === 'colossal' && Math.random() < dt * (t.state === 'steam_blast' ? 14 : 3.5)) {
           triggerSteamBurst(
@@ -392,7 +458,7 @@ export function TitanManager() {
         }
       }
 
-      if (t.state === 'windup' || t.state === 'steam_charge' || t.state === 'bull_rush' || t.state === 'boulder_throw') {
+      if (t.state === 'windup' || t.state === 'steam_charge' || t.state === 'bull_rush' || t.state === 'boulder_throw' || t.state === 'crystal_spikes') {
         const dx = t.position.x - playerRuntime.position.x;
         const dz = t.position.z - playerRuntime.position.z;
         const d = Math.hypot(dx, dz);
@@ -442,10 +508,20 @@ export function TitanManager() {
               : boss.state === 'bull_rush'
                 ? 'ARMORED CHARGE!'
                 : 'ARMORED TITAN [USE SPEAR]'
-            : boss.state === 'boulder_throw'
-              ? 'BEAST TITAN — BOULDER VOLLEY!'
-              : 'BEAST TITAN';
-      setBossHud(true, boss.hp, boss.maxHp, label);
+            : boss.kind === 'female'
+              ? boss.state === 'crystal_guard'
+                ? 'FEMALE TITAN — CRYSTAL GUARD!'
+                : 'FEMALE TITAN'
+              : boss.kind === 'warhammer'
+                ? boss.state === 'crystal_spikes'
+                  ? 'WAR HAMMER — CRYSTAL SPIRES!'
+                  : boss.armorBroken
+                    ? 'WAR HAMMER — NAPE EXPOSED!'
+                    : 'WAR HAMMER TITAN [USE SPEAR]'
+                : boss.state === 'boulder_throw'
+                  ? 'BEAST TITAN — BOULDER VOLLEY!'
+                  : 'BEAST TITAN';
+      setBossHud(mode !== 'freeroam' || boss.hp < boss.maxHp, boss.hp, boss.maxHp, label);
     } else {
       setBossHud(false);
     }
@@ -453,6 +529,43 @@ export function TitanManager() {
     if (aliveCount !== lastAliveReport.current) {
       lastAliveReport.current = aliveCount;
       setWaveStats(waveRef.current, aliveCount);
+    }
+
+    // Animate pooled War Hammer Titan crystal spire hazards
+    for (let i = 0; i < spikesStateRef.current.length; i++) {
+      const sp = spikesStateRef.current[i];
+      const mesh = spikeRefs.current[i];
+      if (!mesh) continue;
+      if (!sp.active) {
+        mesh.visible = false;
+        continue;
+      }
+      sp.age += dt;
+      if (sp.age < 0) {
+        mesh.visible = false;
+        continue;
+      }
+      if (sp.age > 2.4) {
+        sp.active = false;
+        mesh.visible = false;
+        triggerDebrisBurst(new THREE.Vector3(sp.x, 4.5, sp.z), 8, 12, 0.48, ['#B8ECFF', '#58B6DC', '#E8FAFF']);
+        continue;
+      }
+      const rise = Math.min(1, sp.age / 0.22);
+      const shrink = sp.age > 1.85 ? 1 - (sp.age - 1.85) / 0.55 : 1;
+      const h = 16 * rise * shrink;
+      mesh.visible = true;
+      mesh.position.set(sp.x, h * 0.45, sp.z);
+      mesh.scale.set(1, Math.max(0.05, rise * shrink), 1);
+      if (!sp.hit && sp.age >= 0.1 && sp.age <= 0.5) {
+        const pd = Math.hypot(playerRuntime.position.x - sp.x, playerRuntime.position.z - sp.z);
+        if (pd < 5.5 && playerRuntime.position.y < 16) {
+          sp.hit = true;
+          const hit = applyPlayerDamage(26, 0, 0, 18);
+          if (hit) soundEngine.playPlayerDamage();
+          triggerDebrisBurst(new THREE.Vector3(sp.x, 3.0, sp.z), 8, 14, 0.45, ['#B8ECFF', '#FFFFFF']);
+        }
+      }
     }
 
     if (needsCleanup) {
@@ -504,6 +617,26 @@ export function TitanManager() {
     <group name="active-titans">
       {renderList.map((titan) => (
         <TitanEntity key={titan.id} titan={titan} />
+      ))}
+      {/* Pooled War Hammer Titan Crystal Spire Hazards */}
+      {Array.from({ length: 6 }).map((_, si) => (
+        <mesh
+          key={`cspike-${si}`}
+          ref={(el) => { spikeRefs.current[si] = el; }}
+          visible={false}
+          castShadow
+        >
+          <coneGeometry args={[2.1, 16, 6]} />
+          <meshStandardMaterial
+            color="#B8ECFF"
+            emissive="#3AA6D8"
+            emissiveIntensity={0.42}
+            roughness={0.14}
+            metalness={0.32}
+            transparent
+            opacity={0.9}
+          />
+        </mesh>
       ))}
     </group>
   );

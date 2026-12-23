@@ -287,11 +287,18 @@ export function PlayerController() {
               if (dist > radius + t.radius) continue;
               hitCount++;
               const canBreakArmor = act === 'charged_punch' || act === 'slam';
-              if (t.kind === 'armored' && !t.armorBroken && canBreakArmor) {
+              const isCrystalShell =
+                ((t.kind === 'armored' || t.kind === 'warhammer') && !t.armorBroken) ||
+                (t.kind === 'female' && t.state === 'crystal_guard' && !t.armorBroken);
+              if (isCrystalShell && canBreakArmor) {
                 t.armorBroken = true;
-                spawnDamagePopup(t.torsoWorld, 'ARMOR SHATTERED!', '#FFE08A');
+                spawnDamagePopup(
+                  t.torsoWorld,
+                  t.kind === 'armored' ? 'ARMOR SHATTERED!' : 'CRYSTAL SHATTERED!',
+                  t.kind === 'armored' ? '#FFE08A' : '#B8ECFF',
+                );
               }
-              const armorMult = t.kind === 'armored' && !t.armorBroken ? 0.35 : 1.0;
+              const armorMult = isCrystalShell && !t.armorBroken ? 0.35 : 1.0;
               const dmg = Math.round(baseDmg * armorMult);
               t.hp = Math.max(0, t.hp - dmg);
               t.regenCooldown = 4.4;
@@ -776,14 +783,23 @@ export function PlayerController() {
 
             if (dNape <= t.napeRadius + range && canHitNape) {
               hitAny = true;
-              // Armored Titan deflects blades until armor is broken by Thunder Spears!
-              if (t.kind === 'armored' && !t.armorBroken) {
-                const chip = Math.round(rawDmg * 0.2);
+              // Armored Titan, War Hammer crystal shell & Female crystal_guard deflect blades until broken by Thunder Spears!
+              const crystalGuarded =
+                (t.kind === 'armored' && !t.armorBroken) ||
+                (t.kind === 'warhammer' && !t.armorBroken) ||
+                (t.kind === 'female' && t.state === 'crystal_guard' && !t.armorBroken);
+              if (crystalGuarded) {
+                const chip = Math.round(rawDmg * 0.22);
                 t.hp = Math.max(0, t.hp - chip);
                 t.regenCooldown = 3.8;
-                spawnDamagePopup(t.napeWorld, `${chip}`, '#CFC7B8', 'ARMOR! [USE V]');
+                spawnDamagePopup(
+                  t.napeWorld,
+                  `${chip}`,
+                  t.kind === 'armored' ? '#CFC7B8' : '#B8ECFF',
+                  t.kind === 'armored' ? 'ARMOR! [USE V]' : 'CRYSTAL! [USE V]',
+                );
                 soundEngine.playAnchorImpact();
-                triggerSparkBurst(t.napeWorld, new THREE.Vector3(0, 1, 0), '#FFE8A0');
+                triggerSparkBurst(t.napeWorld, new THREE.Vector3(0, 1, 0), t.kind === 'armored' ? '#FFE8A0' : '#B8ECFF');
                 playerRuntime.bladeDurability = Math.max(0, playerRuntime.bladeDurability - 16);
                 break;
               }

@@ -213,6 +213,13 @@ export interface TitanMaterialCache {
   armoredPlate: THREE.MeshStandardMaterial;
   armoredPlateCracked: THREE.MeshStandardMaterial;
   beastFur: THREE.MeshStandardMaterial;
+  hardenedCrystal: THREE.MeshStandardMaterial;
+  femaleSkin: THREE.MeshStandardMaterial;
+  jawBone: THREE.MeshStandardMaterial;
+  cartSkin: THREE.MeshStandardMaterial;
+  cartHarness: THREE.MeshStandardMaterial;
+  warhammerWhite: THREE.MeshStandardMaterial;
+  warhammerLattice: THREE.MeshStandardMaterial;
   pureSkinBaseMap: THREE.CanvasTexture;
   pureSkinBumpMap: THREE.CanvasTexture;
   pureSkinRoughMap: THREE.CanvasTexture;
@@ -277,6 +284,53 @@ export function getTitanMaterials(): TitanMaterialCache {
       bumpScale: 0.045,
       roughness: 0.94,
       metalness: 0.02,
+    }),
+    hardenedCrystal: new THREE.MeshStandardMaterial({
+      color: '#B8ECFF',
+      emissive: '#3AA6D8',
+      emissiveIntensity: 0.28,
+      roughness: 0.14,
+      metalness: 0.35,
+      transparent: true,
+      opacity: 0.86,
+    }),
+    femaleSkin: new THREE.MeshStandardMaterial({
+      color: '#E2C4AD',
+      map: sMaps.map,
+      bumpMap: sMaps.bumpMap,
+      bumpScale: 0.02,
+      roughness: 0.58,
+    }),
+    jawBone: new THREE.MeshStandardMaterial({
+      color: '#E9DFCE',
+      bumpMap: sMaps.bumpMap,
+      bumpScale: 0.028,
+      roughness: 0.38,
+      metalness: 0.18,
+    }),
+    cartSkin: new THREE.MeshStandardMaterial({
+      color: '#CAA992',
+      map: sMaps.map,
+      bumpMap: sMaps.bumpMap,
+      bumpScale: 0.02,
+      roughness: 0.72,
+    }),
+    cartHarness: new THREE.MeshStandardMaterial({
+      color: '#343A3F',
+      roughness: 0.55,
+      metalness: 0.68,
+    }),
+    warhammerWhite: new THREE.MeshStandardMaterial({
+      color: '#ECEAE4',
+      bumpMap: sMaps.bumpMap,
+      bumpScale: 0.018,
+      roughness: 0.32,
+      metalness: 0.18,
+    }),
+    warhammerLattice: new THREE.MeshStandardMaterial({
+      color: '#6E7F8C',
+      roughness: 0.48,
+      metalness: 0.32,
     }),
     pureSkinBaseMap: sMaps.map,
     pureSkinBumpMap: sMaps.bumpMap,
