@@ -13,6 +13,7 @@ import {
   resetInputState,
   spawnDamagePopup,
   triggerDebrisBurst,
+  triggerScorchMark,
   triggerSparkBurst,
   triggerSteamBurst,
   useGameStore,
@@ -263,6 +264,7 @@ export function PlayerController() {
               soundEngine.playTitanStep(1.0, 2.5, impactCenter);
               soundEngine.playTimberCollapse(impactCenter);
               triggerDebrisBurst(impactCenter, 24, 18, 0.72, ['#7C776E', '#5E5850', '#968B7F', '#B88B5A']);
+              triggerScorchMark(impactCenter, 7.2, true);
               triggerSteamBurst(impactCenter, 9.0, 20);
               playerRuntime.cameraShake = Math.max(playerRuntime.cameraShake, 1.85);
             } else if (act === 'charged_punch') {
@@ -954,6 +956,12 @@ export function PlayerController() {
         });
       }
       soundEngine.playHookLaunch();
+      playerRuntime.flareCommand = { color, expiresAt: performance.now() / 1000 + 12 };
+      spawnDamagePopup(
+        playerRuntime.chestPosition.clone().add(new THREE.Vector3(0, 1.8, 0)),
+        color === 'green' ? 'GREEN: FLANK!' : color === 'black' ? 'BLACK: BOSS!' : 'RED: RALLY!',
+        color === 'green' ? '#4AD67D' : color === 'black' ? '#FFE08A' : '#E0483E',
+      );
     }
 
     // 3c-3. Thunder Spear (V) — explosive anti-Titan rocket!

@@ -280,6 +280,8 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     playerRuntime.damagePopups.length = 0;
     playerRuntime.projectileQueue.length = 0;
     playerRuntime.debrisQueue.length = 0;
+    playerRuntime.scorchQueue.length = 0;
+    playerRuntime.flareCommand = null;
     set({
       phase: 'playing',
       mode,
@@ -633,6 +635,12 @@ export interface DebrisEvent {
   colors?: string[];
 }
 
+export interface ScorchEvent {
+  position: THREE.Vector3;
+  radius: number;
+  smoking?: boolean;
+}
+
 export interface PlayerRuntimeState {
   position: THREE.Vector3;
   velocity: THREE.Vector3;
@@ -692,6 +700,7 @@ export interface PlayerRuntimeState {
   // Buddy Action
   buddyCooldown: number;
   buddyCommandQueued: boolean;
+  flareCommand: { color: FlareColor; expiresAt: number } | null;
 
   // Horse & Playable Attack Titan Shifter runtime
   onHorse: boolean;
@@ -713,6 +722,7 @@ export interface PlayerRuntimeState {
   sparkQueue: SparkEvent[];
   steamQueue: SteamEvent[];
   debrisQueue: DebrisEvent[];
+  scorchQueue: ScorchEvent[];
   damagePopups: DamagePopup[];
   projectileQueue: TacticalProjectileEvent[];
 }
@@ -781,6 +791,7 @@ export const playerRuntime: PlayerRuntimeState = {
 
   buddyCooldown: 0,
   buddyCommandQueued: false,
+  flareCommand: null,
 
   onHorse: false,
   shifterRage: 0,
@@ -801,6 +812,7 @@ export const playerRuntime: PlayerRuntimeState = {
   sparkQueue: [],
   steamQueue: [],
   debrisQueue: [],
+  scorchQueue: [],
   damagePopups: [],
   projectileQueue: [],
 };
@@ -857,6 +869,15 @@ export function triggerDebrisBurst(
     speed,
     scale,
     colors,
+  });
+}
+
+export function triggerScorchMark(position: THREE.Vector3, radius = 4.5, smoking = true) {
+  if (playerRuntime.scorchQueue.length > 12) return;
+  playerRuntime.scorchQueue.push({
+    position: position.clone(),
+    radius,
+    smoking,
   });
 }
 

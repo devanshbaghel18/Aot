@@ -254,17 +254,23 @@ export function TitanEntity({ titan }: { titan: LiveTitan }) {
     const swing = moving ? Math.sin(stride) * (isAbnormalSprint ? 0.78 : 0.48) : 0;
 
     if (titan.kind === 'crawler') {
-      // Hunched organic quadruped sprint pose with properly bent limbs
+      // Smooth grounded quadruped crouch — legs tucked neatly under pelvis instead of kicking skyward!
       if (bodyRef.current) {
-        bodyRef.current.position.y = 0.22 + Math.abs(Math.sin(stride)) * 0.04;
-        bodyRef.current.rotation.x = 1.28;
-        bodyRef.current.rotation.z = Math.sin(stride) * 0.07;
+        bodyRef.current.position.y = 0.26 + Math.abs(Math.sin(stride)) * 0.03;
+        bodyRef.current.rotation.x = 1.18;
+        bodyRef.current.rotation.z = Math.sin(stride) * 0.06;
       }
-      if (headRef.current) headRef.current.rotation.x = -0.95;
-      if (leftLegRef.current) leftLegRef.current.rotation.x = -0.45 + swing * 0.72;
-      if (rightLegRef.current) rightLegRef.current.rotation.x = -0.45 - swing * 0.72;
-      if (leftArmRef.current) leftArmRef.current.rotation.x = -0.88 - swing * 0.8;
-      if (rightArmRef.current) rightArmRef.current.rotation.x = -0.88 + swing * 0.8;
+      if (headRef.current) headRef.current.rotation.x = -0.82;
+      if (leftLegRef.current) {
+        leftLegRef.current.position.y = 0.28;
+        leftLegRef.current.rotation.x = 0.34 + swing * 0.42;
+      }
+      if (rightLegRef.current) {
+        rightLegRef.current.position.y = 0.28;
+        rightLegRef.current.rotation.x = 0.34 - swing * 0.42;
+      }
+      if (leftArmRef.current) leftArmRef.current.rotation.x = -0.78 - swing * 0.65;
+      if (rightArmRef.current) rightArmRef.current.rotation.x = -0.78 + swing * 0.65;
       return;
     }
 

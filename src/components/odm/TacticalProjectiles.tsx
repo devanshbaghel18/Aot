@@ -7,6 +7,7 @@ import {
   playerRuntime,
   spawnDamagePopup,
   triggerDebrisBurst,
+  triggerScorchMark,
   triggerSparkBurst,
   triggerSteamBurst,
   useGameStore,
@@ -256,6 +257,7 @@ export function TacticalProjectiles() {
         soundEngine.playTitanStep(1.0, 2.2, p.pos);
         triggerSparkBurst(p.pos, new THREE.Vector3(0, 1, 0), p.kind === 'cannon' ? '#FFAE42' : '#FFAA48');
         triggerSteamBurst(p.pos, p.kind === 'cannon' ? 9.5 : 5.5, p.kind === 'cannon' ? 20 : 14);
+        triggerScorchMark(p.pos, p.kind === 'cannon' ? 6.5 : 4.2, true);
         triggerDebrisBurst(
           p.pos,
           p.kind === 'cannon' ? 18 : 12,

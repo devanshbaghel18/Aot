@@ -18,6 +18,7 @@ import { ThirdPersonCamera } from '../components/camera/ThirdPersonCamera';
 import { GrappleCables } from '../components/odm/GrappleCables';
 import { VfxParticles } from '../components/odm/VfxParticles';
 import { DebrisPool } from '../components/odm/DebrisPool';
+import { BattleDamage } from '../components/world/BattleDamage';
 import { TacticalProjectiles } from '../components/odm/TacticalProjectiles';
 import { SquadManager } from '../components/squad/SquadManager';
 import { RemotePlayers } from '../components/squad/RemotePlayers';
@@ -58,6 +59,7 @@ function SceneContent() {
       <GrappleCables />
       <VfxParticles />
       <DebrisPool />
+      <BattleDamage />
       <TacticalProjectiles />
       <SquadManager />
       <RemotePlayers />
