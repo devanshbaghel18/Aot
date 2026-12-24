@@ -15,6 +15,7 @@ import {
 } from '../../state/gameStore';
 import { soundEngine } from '../../systems/audio/soundEngine';
 import { liveTitans, TITAN_SPECS } from '../../systems/titans/titanTypes';
+import { netClient } from '../../systems/multiplayer/netClient';
 
 interface ActiveProj {
   id: number;
@@ -290,6 +291,9 @@ export function TacticalProjectiles() {
             if ((t.kind === 'armored' || t.kind === 'warhammer' || t.kind === 'female') && !t.armorBroken) {
               if (p.kind === 'spear' || baseDmg >= 1450) {
                 t.armorBroken = true;
+                if (netClient.isCoopActive()) {
+                  netClient.sendCombat({ kind: 'armor_break', titanId: t.id });
+                }
                 spawnDamagePopup(
                   t.torsoWorld,
                   t.kind === 'armored' ? 'ARMOR SHATTERED!' : 'CRYSTAL SHATTERED!',

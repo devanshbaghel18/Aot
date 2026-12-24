@@ -139,7 +139,7 @@ wss.on('connection', (ws) => {
     if (msg.type === 'create_room') {
       removeFromRoom(client);
       const code = makeCode();
-      const mode = ['hunt', 'colossal', 'freeroam'].includes(msg.mode) ? msg.mode : 'hunt';
+      const mode = ['hunt', 'colossal', 'freeroam', 'campaign'].includes(msg.mode) ? msg.mode : 'hunt';
       const room = {
         code,
         hostId: client.id,
@@ -231,7 +231,7 @@ wss.on('connection', (ws) => {
       }
       case 'set_mode': {
         if (room.hostId !== client.id) return;
-        if (['hunt', 'colossal', 'freeroam'].includes(msg.mode)) {
+        if (['hunt', 'colossal', 'freeroam', 'campaign'].includes(msg.mode)) {
           room.mode = msg.mode;
           broadcastRoom(room, serializeRoster(room));
         }

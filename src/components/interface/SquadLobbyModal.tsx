@@ -209,8 +209,8 @@ export function SquadLobbyModal() {
             </div>
 
             {/* Mode picker (Host only) */}
-            <div className="grid grid-cols-3 gap-1.5 text-[10px] uppercase tracking-[0.1em]">
-              {(['hunt', 'colossal', 'freeroam'] as GameMode[]).map((gm) => (
+            <div className="grid grid-cols-4 gap-1.5 text-[10px] uppercase tracking-[0.08em]">
+              {(['hunt', 'colossal', 'campaign', 'freeroam'] as GameMode[]).map((gm) => (
                 <button
                   key={gm}
                   type="button"
@@ -222,7 +222,7 @@ export function SquadLobbyModal() {
                       : 'bg-[#0E1316] border-[#E8DFCA]/15 text-[#E8DFCA]/70'
                   } ${isHost ? 'cursor-pointer' : 'opacity-70 cursor-default'}`}
                 >
-                  {gm === 'colossal' ? 'Raid' : gm === 'freeroam' ? 'Roam' : 'Hunt'}
+                  {gm === 'colossal' ? 'Raid' : gm === 'campaign' ? 'Story' : gm === 'freeroam' ? 'Roam' : 'Hunt'}
                 </button>
               ))}
             </div>

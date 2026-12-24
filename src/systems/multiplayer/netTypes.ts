@@ -89,7 +89,10 @@ export type CombatEvent =
   | { kind: 'flare_fire'; origin: [number, number, number]; dir: [number, number, number]; color: FlareColor }
   | { kind: 'rescue'; targetId: string; titanId: number }
   | { kind: 'revive'; targetId: string }
-  | { kind: 'player_kill'; scoreValue: number; isCrit?: boolean };
+  | { kind: 'player_kill'; scoreValue: number; isCrit?: boolean }
+  | { kind: 'crystal_spikes'; origin: [number, number, number]; target: [number, number, number] }
+  | { kind: 'armor_break'; titanId: number }
+  | { kind: 'chapter_next'; chapter: number };
 
 export type ServerMessage =
   | { type: 'welcome'; id: string; maxPlayers: number }

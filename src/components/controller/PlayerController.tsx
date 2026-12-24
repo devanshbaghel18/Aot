@@ -294,6 +294,9 @@ export function PlayerController() {
                 (t.kind === 'female' && t.state === 'crystal_guard' && !t.armorBroken);
               if (isCrystalShell && canBreakArmor) {
                 t.armorBroken = true;
+                if (netClient.isCoopActive()) {
+                  netClient.sendCombat({ kind: 'armor_break', titanId: t.id });
+                }
                 spawnDamagePopup(
                   t.torsoWorld,
                   t.kind === 'armored' ? 'ARMOR SHATTERED!' : 'CRYSTAL SHATTERED!',

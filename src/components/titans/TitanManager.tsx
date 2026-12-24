@@ -293,6 +293,28 @@ export function TitanManager() {
           gs.setHealth(playerRuntime.health);
           gs.setDead(false);
         }
+      } else if (ev.kind === 'crystal_spikes') {
+        const [ox, , oz] = ev.origin;
+        const [tx, , tz] = ev.target;
+        const dx = tx - ox;
+        const dz = tz - oz;
+        const len = Math.max(1, Math.hypot(dx, dz));
+        const nx = dx / len;
+        const nz = dz / len;
+        for (let s = 0; s < 3; s++) {
+          const slot = spikesStateRef.current.find((sp) => !sp.active) ?? spikesStateRef.current[s];
+          const dist = Math.min(len + 6, 12 + s * 14);
+          slot.active = true;
+          slot.x = ox + nx * dist;
+          slot.z = oz + nz * dist;
+          slot.age = -s * 0.14;
+          slot.hit = false;
+        }
+      } else if (ev.kind === 'armor_break') {
+        const ti = liveTitans.find((x) => x.id === ev.titanId);
+        if (ti) ti.armorBroken = true;
+      } else if (ev.kind === 'chapter_next') {
+        useGameStore.getState().enterWorld('campaign', ev.chapter);
       }
     }
 
@@ -445,6 +467,13 @@ export function TitanManager() {
             slot.z = origin.z + nz * dist;
             slot.age = -s * 0.14;
             slot.hit = false;
+          }
+          if (netClient.isCoopActive() && useNetStore.getState().isHost) {
+            netClient.sendCombat({
+              kind: 'crystal_spikes',
+              origin: [origin.x, origin.y, origin.z],
+              target: [target.x, target.y, target.z],
+            });
           }
         },
       });

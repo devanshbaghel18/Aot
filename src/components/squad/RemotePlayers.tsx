@@ -38,7 +38,8 @@ function RemoteScoutAvatar({ peerId, name }: { peerId: string; name: string }) {
   const rightCableRef = useRef<THREE.Mesh>(null);
   const speakDotRef = useRef<THREE.Mesh>(null);
   const alertSpriteRef = useRef<THREE.Sprite>(null);
-  const titanMeshRef = useRef<THREE.Mesh>(null);
+  const labelSpriteRef = useRef<THREE.Sprite>(null);
+  const titanGroupRef = useRef<THREE.Group>(null);
   const scoutBodyRef = useRef<THREE.Group>(null);
 
   const recInit = netRuntime.remotePlayers.get(peerId);
@@ -74,13 +75,15 @@ function RemoteScoutAvatar({ peerId, name }: { peerId: string; name: string }) {
 
     const isTitan = Boolean(rec.state.sh);
     if (scoutBodyRef.current) scoutBodyRef.current.visible = !isTitan;
-    if (titanMeshRef.current) titanMeshRef.current.visible = isTitan;
-
+    if (titanGroupRef.current) titanGroupRef.current.visible = isTitan;
+    if (labelSpriteRef.current) labelSpriteRef.current.position.y = isTitan ? 16.8 : 2.55;
     if (speakDotRef.current) {
+      speakDotRef.current.position.y = isTitan ? 16.8 : 2.55;
       speakDotRef.current.visible = netRuntime.speakingPeers.has(peerId);
     }
     if (alertSpriteRef.current) {
-      alertSpriteRef.current.visible = Boolean(rec.state.dn || rec.state.gr !== null && rec.state.gr !== undefined);
+      alertSpriteRef.current.position.y = isTitan ? 17.8 : 3.25;
+      alertSpriteRef.current.visible = Boolean(rec.state.dn || (rec.state.gr !== null && rec.state.gr !== undefined));
     }
 
     // Update live remote grappling cables in world space!
@@ -133,14 +136,44 @@ function RemoteScoutAvatar({ peerId, name }: { peerId: string; name: string }) {
           </mesh>
         </group>
 
-        {/* Simplified Attack Titan silhouette when teammate shifts! */}
-        <mesh ref={titanMeshRef} visible={false} position={[0, 7.2, 0]}>
-          <capsuleGeometry args={[1.9, 9.2, 6, 10]} />
-          <meshStandardMaterial color="#C79B82" roughness={0.68} />
-        </mesh>
+        {/* Sculpted remote Attack Titan silhouette when teammate shifts [T]! */}
+        <group ref={titanGroupRef} visible={false} scale={15}>
+          {([-1, 1] as const).map((side) => (
+            <mesh key={`rl-${side}`} position={[side * 0.095, 0.24, 0]} castShadow>
+              <capsuleGeometry args={[0.048, 0.34, 5, 8]} />
+              <meshStandardMaterial color="#C99B80" roughness={0.68} />
+            </mesh>
+          ))}
+          <mesh position={[0, 0.64, 0]} scale={[1.32, 1.0, 0.72]} castShadow>
+            <cylinderGeometry args={[0.14, 0.1, 0.38, 10]} />
+            <meshStandardMaterial color="#C99B80" roughness={0.66} />
+          </mesh>
+          {([-1, 1] as const).map((side) => (
+            <mesh key={`ra-${side}`} position={[side * 0.19, 0.56, 0]} castShadow>
+              <capsuleGeometry args={[0.036, 0.32, 5, 8]} />
+              <meshStandardMaterial color="#C99B80" roughness={0.68} />
+            </mesh>
+          ))}
+          <group position={[0, 0.92, 0.02]}>
+            <mesh scale={[0.92, 1.1, 0.98]}>
+              <sphereGeometry args={[0.074, 10, 8]} />
+              <meshStandardMaterial color="#C99B80" roughness={0.66} />
+            </mesh>
+            <mesh position={[0, 0.03, -0.015]} scale={[1.06, 0.92, 1.06]}>
+              <sphereGeometry args={[0.076, 8, 7, 0, Math.PI * 2, 0, Math.PI * 0.62]} />
+              <meshStandardMaterial color="#171412" roughness={0.95} />
+            </mesh>
+            {[-1, 1].map((side) => (
+              <mesh key={`re-${side}`} position={[side * 0.025, 0.008, -0.064]}>
+                <sphereGeometry args={[0.0085, 6, 6]} />
+                <meshBasicMaterial color="#4DFF9B" />
+              </mesh>
+            ))}
+          </group>
+        </group>
 
         {/* Overhead Callsign */}
-        <sprite position={[0, 2.55, 0]} scale={[2.6, 0.65, 1]}>
+        <sprite ref={labelSpriteRef} position={[0, 2.55, 0]} scale={[2.6, 0.65, 1]}>
           <spriteMaterial map={labelTex} transparent depthWrite={false} />
         </sprite>
 

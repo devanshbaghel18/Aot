@@ -8,7 +8,7 @@ import { MobileControls } from '../components/interface/MobileControls';
 import { SquadLobbyModal } from '../components/interface/SquadLobbyModal';
 import { CAMPAIGN_CHAPTERS } from '../config/campaign';
 import { useGameStore } from '../state/gameStore';
-import { useNetStore } from '../systems/multiplayer/netClient';
+import { netClient, useNetStore } from '../systems/multiplayer/netClient';
 import { Crown } from 'lucide-react';
 
 class SceneErrorBoundary extends Component<
@@ -152,7 +152,13 @@ export default function WorldExperience() {
               ) : (
                 <button
                   type="button"
-                  onClick={startNextChapter}
+                  onClick={() => {
+                    const nextCh = Math.min(CAMPAIGN_CHAPTERS.length - 1, campaignChapter + 1);
+                    startNextChapter();
+                    if (netClient.isCoopActive() && useNetStore.getState().isHost) {
+                      netClient.sendCombat({ kind: 'chapter_next', chapter: nextCh });
+                    }
+                  }}
                   className="px-8 py-3 rounded-full bg-[#4DFF9B] text-[#0E1812] font-bold hover:bg-[#7DFFBA] cursor-pointer"
                 >
                   Chapter {CAMPAIGN_CHAPTERS[Math.min(CAMPAIGN_CHAPTERS.length - 1, campaignChapter + 1)].roman} →
