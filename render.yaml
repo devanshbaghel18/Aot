@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: aot-wall-city-relay
+    env: node
+    plan: free
+    region: singapore
+    buildCommand: npm install --omit=dev
+    startCommand: node server/relay.mjs
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
